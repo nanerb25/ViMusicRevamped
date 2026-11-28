@@ -7,40 +7,43 @@ import it.vfsfitvnm.innertube.Innertube
 import it.vfsfitvnm.innertube.models.ContinuationResponse
 import it.vfsfitvnm.innertube.models.MusicShelfRenderer
 import it.vfsfitvnm.innertube.models.SearchResponse
+import it.vfsfitvnm.innertube.models.applyContext
 import it.vfsfitvnm.innertube.models.bodies.ContinuationBody
 import it.vfsfitvnm.innertube.models.bodies.SearchBody
+import it.vfsfitvnm.innertube.models.withVisitorData
 import it.vfsfitvnm.innertube.utils.runCatchingNonCancellable
 
 suspend fun <T : Innertube.Item> Innertube.searchPage(
-    body: SearchBody,
+    searchBody: SearchBody,
     fromMusicShelfRendererContent: (MusicShelfRenderer.Content) -> T?
 ) = runCatchingNonCancellable {
-    val response = client.post(search) {
-        setBody(body)
-        mask("contents.tabbedSearchResultsRenderer.tabs.tabRenderer.content.sectionListRenderer.contents.musicShelfRenderer(continuations,contents.$musicResponsiveListItemRendererMask)")
+    val requestContext = searchBody.context.withVisitorData()
+    val response = client.post(SEARCH) {
+        setBody(searchBody.copy(context = requestContext))
+        applyContext(requestContext)
     }.body<SearchResponse>()
 
     response
         .contents
         ?.tabbedSearchResultsRenderer
         ?.tabs
-        ?.firstOrNull()
-        ?.tabRenderer
-        ?.content
-        ?.sectionListRenderer
-        ?.contents
+        ?.asSequence()
+        ?.mapNotNull { it.tabRenderer?.content?.sectionListRenderer }
+        ?.flatMap { it.contents.orEmpty().asSequence() }
+        ?.mapNotNull { it.musicShelfRenderer }
         ?.lastOrNull()
-        ?.musicShelfRenderer
         ?.toItemsPage(fromMusicShelfRendererContent)
 }
 
 suspend fun <T : Innertube.Item> Innertube.searchPage(
-    body: ContinuationBody,
+    continuationBody: ContinuationBody,
     fromMusicShelfRendererContent: (MusicShelfRenderer.Content) -> T?
 ) = runCatchingNonCancellable {
-    val response = client.post(search) {
-        setBody(body)
-        mask("continuationContents.musicShelfContinuation(continuations,contents.$musicResponsiveListItemRendererMask)")
+    val requestContext = continuationBody.context.withVisitorData()
+    val response = client.post(SEARCH) {
+        setBody(continuationBody.copy(context = requestContext))
+        applyContext(requestContext)
+        mask("continuationContents.musicShelfContinuation(continuations,contents.$MUSIC_RESPONSIVE_LIST_ITEM_RENDERER_MASK)")
     }.body<ContinuationResponse>()
 
     response
@@ -48,6 +51,23 @@ suspend fun <T : Innertube.Item> Innertube.searchPage(
         ?.musicShelfContinuation
         ?.toItemsPage(fromMusicShelfRendererContent)
 }
+
+suspend fun <T : Innertube.Item> Innertube.searchPage(
+    query: String,
+    params: String,
+    fromMusicShelfRendererContent: (MusicShelfRenderer.Content) -> T?
+) = searchPage(
+    searchBody = SearchBody(query = query, params = params),
+    fromMusicShelfRendererContent = fromMusicShelfRendererContent
+)
+
+suspend fun <T : Innertube.Item> Innertube.searchPage(
+    continuation: String,
+    fromMusicShelfRendererContent: (MusicShelfRenderer.Content) -> T?
+) = searchPage(
+    continuationBody = ContinuationBody(continuation = continuation),
+    fromMusicShelfRendererContent = fromMusicShelfRendererContent
+)
 
 private fun <T : Innertube.Item> MusicShelfRenderer?.toItemsPage(mapper: (MusicShelfRenderer.Content) -> T?) =
     Innertube.ItemsPage(

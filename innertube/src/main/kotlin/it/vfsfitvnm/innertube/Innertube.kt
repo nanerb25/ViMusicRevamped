@@ -15,10 +15,16 @@ import io.ktor.serialization.kotlinx.json.json
 import it.vfsfitvnm.innertube.models.NavigationEndpoint
 import it.vfsfitvnm.innertube.models.Runs
 import it.vfsfitvnm.innertube.models.Thumbnail
+import java.util.logging.Logger
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 
 object Innertube {
+    val logger: Logger = Logger.getLogger("Innertube")
+
+    private const val API_KEY = "AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30"
+    private const val ORIGIN = "https://music.youtube.com"
+
     val client = HttpClient(OkHttp) {
         BrowserUserAgent()
 
@@ -38,24 +44,31 @@ object Innertube {
         }
 
         defaultRequest {
-            url(scheme = "https", host ="music.youtube.com") {
+            url(scheme = "https", host = "music.youtube.com") {
                 headers.append(HttpHeaders.ContentType, ContentType.Application.Json.toString())
-                headers.append("X-Goog-Api-Key", "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8")
+                headers.append("X-Goog-Api-Key", API_KEY)
                 parameters.append("prettyPrint", "false")
+                parameters.append("key", API_KEY)
             }
         }
     }
 
-    internal const val browse = "/youtubei/v1/browse"
-    internal const val next = "/youtubei/v1/next"
-    internal const val player = "/youtubei/v1/player"
-    internal const val queue = "/youtubei/v1/music/get_queue"
-    internal const val search = "/youtubei/v1/search"
-    internal const val searchSuggestions = "/youtubei/v1/music/get_search_suggestions"
+    var visitorData: String? = null
 
-    internal const val musicResponsiveListItemRendererMask = "musicResponsiveListItemRenderer(flexColumns,fixedColumns,thumbnail,navigationEndpoint)"
-    internal const val musicTwoRowItemRendererMask = "musicTwoRowItemRenderer(thumbnailRenderer,title,subtitle,navigationEndpoint)"
-    const val playlistPanelVideoRendererMask = "playlistPanelVideoRenderer(title,navigationEndpoint,longBylineText,shortBylineText,thumbnail,lengthText)"
+    internal const val BROWSE = "/youtubei/v1/browse"
+    internal const val NEXT = "/youtubei/v1/next"
+    internal const val PLAYER = "/youtubei/v1/player"
+    internal const val YOUTUBE_PLAYER = "https://www.youtube.com/youtubei/v1/player"
+    internal const val QUEUE = "/youtubei/v1/music/get_queue"
+    internal const val SEARCH = "/youtubei/v1/search"
+    internal const val SEARCH_SUGGESTIONS = "/youtubei/v1/music/get_search_suggestions"
+
+    internal const val MUSIC_RESPONSIVE_LIST_ITEM_RENDERER_MASK =
+        "musicResponsiveListItemRenderer(flexColumns,fixedColumns,thumbnail,navigationEndpoint)"
+    internal const val MUSIC_TWO_ROW_ITEM_RENDERER_MASK =
+        "musicTwoRowItemRenderer(thumbnailRenderer,title,subtitle,navigationEndpoint)"
+    const val PLAYLIST_PANEL_VIDEO_RENDERER_MASK =
+        "playlistPanelVideoRenderer(title,navigationEndpoint,longBylineText,shortBylineText,thumbnail,lengthText)"
 
     internal fun HttpRequestBuilder.mask(value: String = "*") =
         header("X-Goog-FieldMask", value)
@@ -79,6 +92,7 @@ object Innertube {
             val Album = SearchFilter("EgWKAQIYAWoKEAkQChAFEAMQBA%3D%3D")
             val Artist = SearchFilter("EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D")
             val CommunityPlaylist = SearchFilter("EgeKAQQoAEABagoQAxAEEAoQCRAF")
+            val FeaturedPlaylist = SearchFilter("EgeKAQQoADgBagwQDhAKEAMQBRAJEAQ%3D")
         }
     }
 
@@ -114,13 +128,6 @@ object Innertube {
                 ?.watchEndpointMusicSupportedConfigs
                 ?.watchEndpointMusicConfig
                 ?.musicVideoType == "MUSIC_VIDEO_TYPE_OMV"
-
-        val isUserGeneratedContent: Boolean
-            get() = info
-                ?.endpoint
-                ?.watchEndpointMusicSupportedConfigs
-                ?.watchEndpointMusicConfig
-                ?.musicVideoType == "MUSIC_VIDEO_TYPE_UGC"
 
         companion object
     }
@@ -169,6 +176,9 @@ object Innertube {
         val albumsEndpoint: NavigationEndpoint.Endpoint.Browse?,
         val singles: List<AlbumItem>?,
         val singlesEndpoint: NavigationEndpoint.Endpoint.Browse?,
+        val playlists: List<PlaylistItem>?,
+        val featuredPlaylists: List<PlaylistItem>?,
+        val relatedArtists: List<ArtistItem>?
     )
 
     data class PlaylistOrAlbumPage(
@@ -178,7 +188,8 @@ object Innertube {
         val thumbnail: Thumbnail?,
         val url: String?,
         val songsPage: ItemsPage<SongItem>?,
-        val otherVersions: List<AlbumItem>?
+        val otherVersions: List<AlbumItem>?,
+        val relatedAlbums: List<AlbumItem>?
     )
 
     data class NextPage(
@@ -200,3 +211,5 @@ object Innertube {
         val continuation: String?
     )
 }
+
+internal fun Logger.warn(msg: String) = warning(msg)

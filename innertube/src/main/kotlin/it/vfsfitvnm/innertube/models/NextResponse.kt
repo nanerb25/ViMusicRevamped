@@ -7,39 +7,39 @@ import kotlinx.serialization.json.JsonNames
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class NextResponse(
-    val contents: Contents?
+    val contents: Contents? = null
 ) {
     @Serializable
     data class MusicQueueRenderer(
-        val content: Content?
+        val content: Content? = null
     ) {
         @Serializable
         data class Content(
             @JsonNames("playlistPanelContinuation")
-            val playlistPanelRenderer: PlaylistPanelRenderer?
+            val playlistPanelRenderer: PlaylistPanelRenderer? = null
         ) {
             @Serializable
             data class PlaylistPanelRenderer(
-                val contents: List<Content>?,
-                val continuations: List<Continuation>?,
+                val contents: List<Content>? = null,
+                val continuations: List<Continuation>? = null,
             ) {
                 @Serializable
                 data class Content(
-                    val playlistPanelVideoRenderer: PlaylistPanelVideoRenderer?,
-                    val automixPreviewVideoRenderer: AutomixPreviewVideoRenderer?,
+                    val playlistPanelVideoRenderer: PlaylistPanelVideoRenderer? = null,
+                    val automixPreviewVideoRenderer: AutomixPreviewVideoRenderer? = null,
                 ) {
 
                     @Serializable
                     data class AutomixPreviewVideoRenderer(
-                        val content: Content?
+                        val content: Content? = null
                     ) {
                         @Serializable
                         data class Content(
-                            val automixPlaylistVideoRenderer: AutomixPlaylistVideoRenderer?
+                            val automixPlaylistVideoRenderer: AutomixPlaylistVideoRenderer? = null
                         ) {
                             @Serializable
                             data class AutomixPlaylistVideoRenderer(
-                                val navigationEndpoint: NavigationEndpoint?
+                                val navigationEndpoint: NavigationEndpoint? = null
                             )
                         }
                     }
@@ -50,33 +50,33 @@ data class NextResponse(
 
     @Serializable
     data class Contents(
-        val singleColumnMusicWatchNextResultsRenderer: SingleColumnMusicWatchNextResultsRenderer?
+        val singleColumnMusicWatchNextResultsRenderer: SingleColumnMusicWatchNextResultsRenderer? = null
     ) {
         @Serializable
         data class SingleColumnMusicWatchNextResultsRenderer(
-            val tabbedRenderer: TabbedRenderer?
+            val tabbedRenderer: TabbedRenderer? = null
         ) {
             @Serializable
             data class TabbedRenderer(
-                val watchNextTabbedResultsRenderer: WatchNextTabbedResultsRenderer?
+                val watchNextTabbedResultsRenderer: WatchNextTabbedResultsRenderer? = null
             ) {
                 @Serializable
                 data class WatchNextTabbedResultsRenderer(
-                    val tabs: List<Tab>?
+                    val tabs: List<Tab>? = null
                 ) {
                     @Serializable
                     data class Tab(
-                        val tabRenderer: TabRenderer?
+                        val tabRenderer: TabRenderer? = null
                     ) {
                         @Serializable
                         data class TabRenderer(
-                            val content: Content?,
-                            val endpoint: NavigationEndpoint?,
-                            val title: String?
+                            val content: Content? = null,
+                            val endpoint: NavigationEndpoint? = null,
+                            val title: String? = null
                         ) {
                             @Serializable
                             data class Content(
-                                val musicQueueRenderer: MusicQueueRenderer?
+                                val musicQueueRenderer: MusicQueueRenderer? = null
                             )
                         }
                     }

@@ -17,7 +17,9 @@ import it.vfsfitvnm.kugou.models.DownloadLyricsResponse
 import it.vfsfitvnm.kugou.models.SearchLyricsResponse
 import it.vfsfitvnm.kugou.models.SearchSongResponse
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.withTimeoutOrNull
 
 object KuGou {
     @OptIn(ExperimentalSerializationApi::class)
@@ -50,32 +52,55 @@ object KuGou {
         }
     }
 
-    suspend fun lyrics(artist: String, title: String, duration: Long): Result<Lyrics?>? {
-        return runCatching {
-            val keyword = keyword(artist, title)
-            val infoByKeyword = searchSong(keyword)
+    @Serializable
+    data class LrcItem(
+        val id: Long? = null,
+        val trackName: String? = null,
+        val artistName: String? = null,
+        val syncedLyrics: String? = null,
+        val plainLyrics: String? = null,
+        val enhancedLyrics: String? = null
+    )
 
-            if (infoByKeyword.isNotEmpty()) {
-                var tolerance = 0
+    private suspend fun kugouLyrics(artist: String, title: String, duration: Long): Lyrics? {
+        val keyword = keyword(artist, title)
+        val infoByKeyword = searchSong(keyword)
 
-                while (tolerance <= 5) {
-                    for (info in infoByKeyword) {
-                        if (info.duration >= duration - tolerance && info.duration <= duration + tolerance) {
-                            searchLyricsByHash(info.hash).firstOrNull()?.let { candidate ->
-                                return@runCatching downloadLyrics(candidate.id, candidate.accessKey).normalize()
-                            }
+        if (infoByKeyword.isNotEmpty()) {
+            var tolerance = 0
+
+            while (tolerance <= 5) {
+                for (info in infoByKeyword) {
+                    if (info.duration >= duration - tolerance && info.duration <= duration + tolerance) {
+                        searchLyricsByHash(info.hash).firstOrNull()?.let { candidate ->
+                            return downloadLyrics(candidate.id, candidate.accessKey).normalize()
                         }
                     }
-
-                    tolerance++
                 }
-            }
 
-            searchLyricsByKeyword(keyword).firstOrNull()?.let { candidate ->
-                return@runCatching downloadLyrics(candidate.id, candidate.accessKey).normalize()
+                tolerance++
             }
+        }
 
-            null
+        searchLyricsByKeyword(keyword).firstOrNull()?.let { candidate ->
+            return downloadLyrics(candidate.id, candidate.accessKey).normalize()
+        }
+
+        return null
+    }
+
+    data class LyricsResult(val lyrics: Lyrics, val provider: String)
+
+    suspend fun lyrics(artist: String, title: String, duration: Long): Result<LyricsResult?>? {
+        return runCatching {
+            val lrcLibResult = withTimeoutOrNull(2500) {
+                LrcLib.lyrics(artist, title, duration)
+            }
+            if (lrcLibResult != null) {
+                LyricsResult(lrcLibResult, "LRCLib")
+            } else {
+                kugouLyrics(artist, title, duration)?.let { LyricsResult(it, "KuGou") }
+            }
         }.recoverIfCancelled()
     }
 
@@ -147,19 +172,40 @@ object KuGou {
     @JvmInline
     value class Lyrics(val value: String) : CharSequence by value {
         val sentences: List<Pair<Long, String>>
-            get() = mutableListOf(0L to "").apply {
+            get() = mutableListOf<Pair<Long, String>>().apply {
                 for (line in value.trim().lines()) {
                     try {
-                        val position = line.take(10).run {
-                            get(8).digitToInt() * 10L +
-                                    get(7).digitToInt() * 100 +
-                                    get(5).digitToInt() * 1000 +
-                                    get(4).digitToInt() * 10000 +
-                                    get(2).digitToInt() * 60 * 1000 +
-                                    get(1).digitToInt() * 600 * 1000
-                        }
+                        val timestampEnd = line.indexOf(']')
+                        if (timestampEnd in 1..11) {
+                            val timeStr = line.substring(1, timestampEnd)
+                            val parts = timeStr.split(':', '.')
+                            val position = when (parts.size) {
+                                3 -> {
+                                    val min = parts[0].toLongOrNull() ?: 0L
+                                    val sec = parts[1].toLongOrNull() ?: 0L
+                                    val msStr = parts[2]
+                                    val ms = when (msStr.length) {
+                                        1 -> (msStr.toLongOrNull() ?: 0L) * 100L
+                                        2 -> (msStr.toLongOrNull() ?: 0L) * 10L
+                                        3 -> msStr.toLongOrNull() ?: 0L
+                                        else -> 0L
+                                    }
+                                    min * 60000L + sec * 1000L + ms
+                                }
+                                2 -> {
+                                    val min = parts[0].toLongOrNull() ?: 0L
+                                    val sec = parts[1].toLongOrNull() ?: 0L
+                                    min * 60000L + sec * 1000L
+                                }
+                                else -> continue
+                            }
 
-                        add(position to line.substring(10))
+                            val rawText = line.substring(timestampEnd + 1)
+                            val cleanText = rawText.replace(Regex("<[0-9:.]+>"), "").trim()
+                            if (cleanText.isNotEmpty()) {
+                                add(position to cleanText)
+                            }
+                        }
                     } catch (_: Throwable) {
                     }
                 }

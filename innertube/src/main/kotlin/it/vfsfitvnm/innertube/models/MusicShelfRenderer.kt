@@ -4,32 +4,31 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class MusicShelfRenderer(
-    val bottomEndpoint: NavigationEndpoint?,
-    val contents: List<Content>?,
-    val continuations: List<Continuation>?,
-    val title: Runs?,
-    val thumbnail: ThumbnailRenderer?,
-    val subtitle: Runs?
+    val bottomEndpoint: NavigationEndpoint? = null,
+    val contents: List<Content>? = null,
+    val continuations: List<Continuation>? = null,
+    val title: Runs? = null
 ) {
     @Serializable
     data class Content(
-        val musicResponsiveListItemRenderer: MusicResponsiveListItemRenderer?
+        val musicResponsiveListItemRenderer: MusicResponsiveListItemRenderer? = null,
     ) {
         val runs: Pair<List<Runs.Run>, List<List<Runs.Run>>>
-            get() = musicResponsiveListItemRenderer
+            get() = (musicResponsiveListItemRenderer
                 ?.flexColumns
                 ?.firstOrNull()
                 ?.musicResponsiveListItemFlexColumnRenderer
                 ?.text
                 ?.runs
-                .orEmpty() to
-                    musicResponsiveListItemRenderer
+                ?: emptyList()) to
+                    (musicResponsiveListItemRenderer
                         ?.flexColumns
                         ?.getOrNull(1)
                         ?.musicResponsiveListItemFlexColumnRenderer
                         ?.text
                         ?.splitBySeparator()
-                        .orEmpty()
+                        ?: emptyList()
+                            )
 
         val thumbnail: Thumbnail?
             get() = musicResponsiveListItemRenderer
@@ -37,6 +36,6 @@ data class MusicShelfRenderer(
                 ?.musicThumbnailRenderer
                 ?.thumbnail
                 ?.thumbnails
-                ?.firstOrNull()
+                ?.highestQuality()
     }
 }

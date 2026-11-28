@@ -7,12 +7,12 @@ import kotlinx.serialization.json.JsonNames
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ContinuationResponse(
-    val continuationContents: ContinuationContents?,
+    val continuationContents: ContinuationContents? = null,
 ) {
     @Serializable
     data class ContinuationContents(
         @JsonNames("musicPlaylistShelfContinuation")
-        val musicShelfContinuation: MusicShelfRenderer?,
-        val playlistPanelContinuation: NextResponse.MusicQueueRenderer.Content.PlaylistPanelRenderer?,
+        val musicShelfContinuation: MusicShelfRenderer? = null,
+        val playlistPanelContinuation: NextResponse.MusicQueueRenderer.Content.PlaylistPanelRenderer? = null,
     )
 }

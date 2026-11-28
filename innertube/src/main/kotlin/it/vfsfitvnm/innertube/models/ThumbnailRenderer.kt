@@ -8,15 +8,15 @@ import kotlinx.serialization.json.JsonNames
 @Serializable
 data class ThumbnailRenderer(
     @JsonNames("croppedSquareThumbnailRenderer")
-    val musicThumbnailRenderer: MusicThumbnailRenderer?
+    val musicThumbnailRenderer: MusicThumbnailRenderer? = null
 ) {
     @Serializable
     data class MusicThumbnailRenderer(
-        val thumbnail: Thumbnail?
+        val thumbnail: Thumbnail? = null
     ) {
         @Serializable
         data class Thumbnail(
-            val thumbnails: List<it.vfsfitvnm.innertube.models.Thumbnail>?
+            val thumbnails: List<it.vfsfitvnm.innertube.models.Thumbnail>? = null
         )
     }
 }

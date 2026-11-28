@@ -15,23 +15,19 @@ internal fun SectionListRenderer.findSectionByTitle(text: String): SectionListRe
                 .musicShelfRenderer
                 ?.title
 
-        title
-            ?.runs
-            ?.firstOrNull()
-            ?.text == text
+        title?.text?.trim()?.equals(text, ignoreCase = true) == true
     }
 }
 
 internal fun SectionListRenderer.findSectionByStrapline(text: String): SectionListRenderer.Content? {
     return contents?.find { content ->
-        content
+        val strapline = content
             .musicCarouselShelfRenderer
             ?.header
             ?.musicCarouselShelfBasicHeaderRenderer
             ?.strapline
-            ?.runs
-            ?.firstOrNull()
-            ?.text == text
+
+        strapline?.text?.trim()?.equals(text, ignoreCase = true) == true
     }
 }
 

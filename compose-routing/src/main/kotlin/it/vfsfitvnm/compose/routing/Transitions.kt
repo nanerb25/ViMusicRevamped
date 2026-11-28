@@ -2,30 +2,30 @@ package it.vfsfitvnm.compose.routing
 
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.tween
 
 @ExperimentalAnimationApi
 val defaultStacking = ContentTransform(
-    initialContentExit = scaleOut(targetScale = 0.9f) + fadeOut(),
-    targetContentEnter = fadeIn(),
+    initialContentExit = fadeOut(tween(140)),
+    targetContentEnter = fadeIn(tween(220)) + scaleIn(initialScale = 0.96f, animationSpec = tween(220)),
     targetContentZIndex = 1f
 )
 
 @ExperimentalAnimationApi
 val defaultUnstacking = ContentTransform(
-    initialContentExit = fadeOut(),
-    targetContentEnter = EnterTransition.None,
-    targetContentZIndex = 0f
+    initialContentExit = fadeOut(tween(150)),
+    targetContentEnter = fadeIn(tween(200)) + scaleIn(initialScale = 0.96f, animationSpec = tween(200)),
+    targetContentZIndex = 1f
 )
 
 @ExperimentalAnimationApi
 val defaultStill = ContentTransform(
-    initialContentExit = scaleOut(targetScale = 0.9f) + fadeOut(),
-    targetContentEnter = fadeIn(),
+    initialContentExit = fadeOut(tween(140)),
+    targetContentEnter = fadeIn(tween(180)),
     targetContentZIndex = 1f
 )
 

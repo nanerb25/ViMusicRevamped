@@ -8,10 +8,10 @@ import kotlinx.serialization.json.JsonNames
 @Serializable
 data class Continuation(
     @JsonNames("nextContinuationData", "nextRadioContinuationData")
-    val nextContinuationData: Data?
+    val nextContinuationData: Data? = null
 ) {
     @Serializable
     data class Data(
-        val continuation: String?
+        val continuation: String? = null
     )
 }

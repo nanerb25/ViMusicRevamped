@@ -48,10 +48,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class NavigationEndpoint(
-    val watchEndpoint: Endpoint.Watch?,
-    val watchPlaylistEndpoint: Endpoint.WatchPlaylist?,
-    val browseEndpoint: Endpoint.Browse?,
-    val searchEndpoint: Endpoint.Search?,
+    val watchEndpoint: Endpoint.Watch? = null,
+    val watchPlaylistEndpoint: Endpoint.WatchPlaylist? = null,
+    val browseEndpoint: Endpoint.Browse? = null,
+    val searchEndpoint: Endpoint.Search? = null,
 ) {
     val endpoint: Endpoint?
         get() = watchEndpoint ?: browseEndpoint ?: watchPlaylistEndpoint ?: searchEndpoint
@@ -74,20 +74,20 @@ data class NavigationEndpoint(
 
             @Serializable
             data class WatchEndpointMusicSupportedConfigs(
-                val watchEndpointMusicConfig: WatchEndpointMusicConfig?
+                val watchEndpointMusicConfig: WatchEndpointMusicConfig? = null
             ) {
 
                 @Serializable
                 data class WatchEndpointMusicConfig(
-                    val musicVideoType: String?
+                    val musicVideoType: String? = null
                 )
             }
         }
 
         @Serializable
         data class WatchPlaylist(
-            val params: String?,
-            val playlistId: String?,
+            val params: String? = null,
+            val playlistId: String? = null,
         ) : Endpoint()
 
         @Serializable
@@ -103,19 +103,19 @@ data class NavigationEndpoint(
 
             @Serializable
             data class BrowseEndpointContextSupportedConfigs(
-                val browseEndpointContextMusicConfig: BrowseEndpointContextMusicConfig
+                val browseEndpointContextMusicConfig: BrowseEndpointContextMusicConfig? = null
             ) {
 
                 @Serializable
                 data class BrowseEndpointContextMusicConfig(
-                    val pageType: String
+                    val pageType: String? = null
                 )
             }
         }
 
         @Serializable
         data class Search(
-            val params: String?,
+            val params: String? = null,
             val query: String,
         ) : Endpoint()
     }

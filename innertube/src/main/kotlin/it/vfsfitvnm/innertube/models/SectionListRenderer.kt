@@ -7,25 +7,31 @@ import kotlinx.serialization.json.JsonNames
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class SectionListRenderer(
-    val contents: List<Content>?,
-    val continuations: List<Continuation>?
+    val contents: List<Content>? = null,
+    val continuations: List<Continuation>? = null
 ) {
     @Serializable
     data class Content(
         @JsonNames("musicImmersiveCarouselShelfRenderer")
-        val musicCarouselShelfRenderer: MusicCarouselShelfRenderer?,
-        @JsonNames("musicPlaylistShelfRenderer")
-        val musicShelfRenderer: MusicShelfRenderer?,
-        val musicResponsiveHeaderRenderer: MusicShelfRenderer?,
-        val musicPlaylistShelfRenderer: MusicShelfRenderer?,
-        val gridRenderer: GridRenderer?,
-        val musicDescriptionShelfRenderer: MusicDescriptionShelfRenderer?,
+        val musicCarouselShelfRenderer: MusicCarouselShelfRenderer? = null,
+        @JsonNames("musicShelfRenderer", "musicPlaylistShelfRenderer")
+        val musicShelfRenderer: MusicShelfRenderer? = null,
+        val gridRenderer: GridRenderer? = null,
+        val musicDescriptionShelfRenderer: MusicDescriptionShelfRenderer? = null,
+        val musicResponsiveHeaderRenderer: MusicResponsiveHeaderRenderer? = null
     ) {
-
         @Serializable
         data class MusicDescriptionShelfRenderer(
-            val description: Runs?,
+            val description: Runs? = null
+        )
+
+        @Serializable
+        data class MusicResponsiveHeaderRenderer(
+            val title: Runs? = null,
+            val subtitle: Runs? = null,
+            val secondSubtitle: Runs? = null,
+            val thumbnail: ThumbnailRenderer? = null,
+            val straplineTextOne: Runs? = null
         )
     }
-
 }

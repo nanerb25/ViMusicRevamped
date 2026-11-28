@@ -4,10 +4,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class GetQueueResponse(
-    val queueDatas: List<QueueData>?,
+    val queueDatas: List<QueueData>? = null,
 ) {
     @Serializable
     data class QueueData(
-        val content: NextResponse.MusicQueueRenderer.Content.PlaylistPanelRenderer.Content?
+        val content: NextResponse.MusicQueueRenderer.Content.PlaylistPanelRenderer.Content? = null
     )
 }

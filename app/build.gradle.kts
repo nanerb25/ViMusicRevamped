@@ -2,38 +2,45 @@ plugins {
     id("com.android.application")
     kotlin("android")
     kotlin("kapt")
+    //id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
-    compileSdk = 33
+    compileSdk = 34
 
     defaultConfig {
-        applicationId = "it.vfsfitvnm.vimusic"
-        minSdk = 33
-        targetSdk = 33
+        applicationId = "com.nanerbs25.vimusicrevamped"
+        minSdk = 25
+        targetSdk = 34
         versionCode = 20
-        versionName = "0.5.8-beta"
+        versionName = "0.6.1-beta"
+
+        ndk {
+            abiFilters += setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+        }
     }
 
     splits {
         abi {
+            isEnable = true
             reset()
+            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
             isUniversalApk = true
         }
     }
 
-    namespace = "it.vfsfitvnm.vimusic"
+    namespace = "com.nanerbs25.vimusicrevamped"
 
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            manifestPlaceholders["appName"] = "Debug"
+            manifestPlaceholders["appName"] = "VimusicDebug"
         }
 
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            manifestPlaceholders["appName"] = "ViMusic"
+            manifestPlaceholders["appName"] = "ViMusic Revamped"
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -45,6 +52,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -78,7 +86,9 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.util)
+    implementation(libs.compose.ui.fonts)
     implementation(libs.compose.ripple)
+    implementation(libs.compose.material3)
     implementation(libs.compose.shimmer)
     implementation(libs.compose.coil)
 
@@ -91,6 +101,7 @@ dependencies {
 
     implementation(projects.innertube)
     implementation(projects.kugou)
+    implementation(projects.sponsorblock)
 
     coreLibraryDesugaring(libs.desugaring)
 }

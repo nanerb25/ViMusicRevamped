@@ -4,23 +4,23 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class SearchSuggestionsResponse(
-    val contents: List<Content>?
+    val contents: List<Content>? = null
 ) {
     @Serializable
     data class Content(
-        val searchSuggestionsSectionRenderer: SearchSuggestionsSectionRenderer?
+        val searchSuggestionsSectionRenderer: SearchSuggestionsSectionRenderer? = null
     ) {
         @Serializable
         data class SearchSuggestionsSectionRenderer(
-            val contents: List<Content>?
+            val contents: List<Content>? = null
         ) {
             @Serializable
             data class Content(
-                val searchSuggestionRenderer: SearchSuggestionRenderer?
+                val searchSuggestionRenderer: SearchSuggestionRenderer? = null
             ) {
                 @Serializable
                 data class SearchSuggestionRenderer(
-                    val navigationEndpoint: NavigationEndpoint?,
+                    val navigationEndpoint: NavigationEndpoint? = null,
                 )
             }
         }
