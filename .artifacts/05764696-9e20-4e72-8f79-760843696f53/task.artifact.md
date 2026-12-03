@@ -1,7 +1,0 @@
-- `[ ]` Step 1: Wire Material 3 `MaterialTheme` into MainActivity and theme setup
-- `[ ]` Step 2: Refactor Home Screen to M3 cards and typography
-- `[ ]` Step 3: Refactor Settings Screen to M3 surface cards and preferences
-- `[ ]` Step 4: Refactor Player UI & Controls to M3 tonal buttons and surfaces
-- `[ ]` Step 5: Refactor Queue UI to M3 segmented buttons and cards
-- `[ ]` Step 6: Refactor Search UI to M3 search components and cards
-- `[ ]` Step 7: Build verification and testing
