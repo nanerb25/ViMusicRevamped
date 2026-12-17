@@ -1,77 +1,62 @@
 package com.nanerbs25.vimusicrevamped.ui.components.themed
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MediumTopAppBar
+import androidx.compose.material3.TopAppBarColors
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.sp
+import com.nanerbs25.vimusicrevamped.LocalPlayerAwareWindowInsets
 import com.nanerbs25.vimusicrevamped.ui.styling.Dimensions
 import com.nanerbs25.vimusicrevamped.ui.styling.LocalAppearance
-import com.nanerbs25.vimusicrevamped.ui.styling.navigationRail
 import com.nanerbs25.vimusicrevamped.ui.styling.shimmer
-import com.nanerbs25.vimusicrevamped.utils.medium
-import kotlin.random.Random
-
-private data class HeaderScrollSource(
-    val scrollState: ScrollState? = null,
-    val lazyListState: LazyListState? = null,
-    val lazyGridState: LazyGridState? = null,
-)
-
-private val LocalHeaderScrollSource = staticCompositionLocalOf { HeaderScrollSource() }
 
 val LocalHeaderTranslateWithScroll = staticCompositionLocalOf { true }
-
+val LocalHeaderCollapseFraction = staticCompositionLocalOf { 0f }
 val LocalScaffoldHeaderLeading = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
 val LocalScaffoldPageTabsHeight = staticCompositionLocalOf { 0.dp }
 val LocalScaffoldPageTabsContent = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
 
 @Composable
 fun HeaderScrollProvider(
-    scrollState: ScrollState? = null,
-    lazyListState: LazyListState? = null,
-    lazyGridState: LazyGridState? = null,
+    @Suppress("UNUSED_PARAMETER") scrollState: ScrollState? = null,
+    @Suppress("UNUSED_PARAMETER") lazyListState: LazyListState? = null,
+    @Suppress("UNUSED_PARAMETER") lazyGridState: LazyGridState? = null,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(
-        LocalHeaderScrollSource provides HeaderScrollSource(
-            scrollState = scrollState,
-            lazyListState = lazyListState,
-            lazyGridState = lazyGridState,
-        ),
-        content = content,
-    )
+    content()
 }
 
+/** Material 3 MediumTopAppBar with dynamic title scaling and marquee overflow support. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Header(
     title: String,
@@ -79,22 +64,34 @@ fun Header(
     scrollState: ScrollState? = null,
     lazyListState: LazyListState? = null,
     lazyGridState: LazyGridState? = null,
-    topInset: androidx.compose.ui.unit.Dp = 0.dp,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+    topInset: Dp = 0.dp,
     translateWithScroll: Boolean = true,
     expandedHeight: Dp = Dimensions.headerHeight,
     leadingContent: (@Composable () -> Unit)? = null,
     backgroundContent: (@Composable () -> Unit)? = null,
     bottomContent: (@Composable () -> Unit)? = null,
     bottomContentHeight: Dp = 64.dp,
+    windowInsets: WindowInsets? = null,
+    colors: TopAppBarColors? = null,
     actionsContent: @Composable RowScope.() -> Unit = {},
 ) {
     val typography = LocalAppearance.current.typography
+    val collapsedFraction = scrollBehavior?.state?.collapsedFraction ?: 0f
+    val expandedStyle = remember(typography) {
+        typography.xxl.copy(fontSize = 28.sp, fontWeight = FontWeight.Bold)
+    }
+    val collapsedStyle = remember(typography) {
+        typography.m.copy(fontWeight = FontWeight.Medium)
+    }
+    val titleStyle = lerp(expandedStyle, collapsedStyle, collapsedFraction)
 
-    HeaderLayout(
+    Header(
         modifier = modifier,
         scrollState = scrollState,
         lazyListState = lazyListState,
         lazyGridState = lazyGridState,
+        scrollBehavior = scrollBehavior,
         topInset = topInset,
         translateWithScroll = translateWithScroll,
         expandedHeight = expandedHeight,
@@ -102,356 +99,160 @@ fun Header(
         backgroundContent = backgroundContent,
         bottomContent = bottomContent,
         bottomContentHeight = bottomContentHeight,
+        windowInsets = windowInsets,
+        colors = colors,
         titleContent = {
-            val expandedStyle = typography.xxl.medium
             ScrollingText(
                 text = title,
-                style = expandedStyle,
-                maxLines = 1
+                style = titleStyle,
+                maxLines = 1,
             )
         },
         actionsContent = actionsContent,
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Header(
     modifier: Modifier = Modifier,
-    scrollState: ScrollState? = null,
-    lazyListState: LazyListState? = null,
-    lazyGridState: LazyGridState? = null,
-    topInset: androidx.compose.ui.unit.Dp = 0.dp,
-    translateWithScroll: Boolean = true,
-    expandedHeight: Dp = Dimensions.headerHeight,
+    @Suppress("UNUSED_PARAMETER") scrollState: ScrollState? = null,
+    @Suppress("UNUSED_PARAMETER") lazyListState: LazyListState? = null,
+    @Suppress("UNUSED_PARAMETER") lazyGridState: LazyGridState? = null,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+    topInset: Dp = 0.dp,
+    @Suppress("UNUSED_PARAMETER") translateWithScroll: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") expandedHeight: Dp = Dimensions.headerHeight,
     leadingContent: (@Composable () -> Unit)? = null,
     backgroundContent: (@Composable () -> Unit)? = null,
     bottomContent: (@Composable () -> Unit)? = null,
-    bottomContentHeight: Dp = 64.dp,
+    @Suppress("UNUSED_PARAMETER") bottomContentHeight: Dp = 64.dp,
+    windowInsets: WindowInsets? = null,
+    colors: TopAppBarColors? = null,
     titleContent: @Composable () -> Unit,
-    actionsContent: @Composable RowScope.() -> Unit,
+    actionsContent: @Composable RowScope.() -> Unit = {},
 ) {
-    HeaderLayout(
-        modifier = modifier,
-        scrollState = scrollState,
-        lazyListState = lazyListState,
-        lazyGridState = lazyGridState,
-        topInset = topInset,
-        translateWithScroll = translateWithScroll,
-        expandedHeight = expandedHeight,
-        leadingContent = leadingContent,
-        backgroundContent = backgroundContent,
-        bottomContent = bottomContent,
-        bottomContentHeight = bottomContentHeight,
-        titleContent = titleContent,
-        actionsContent = actionsContent,
-    )
-}
-
-@Composable
-private fun HeaderLayout(
-    modifier: Modifier,
-    scrollState: ScrollState?,
-    lazyListState: LazyListState?,
-    lazyGridState: LazyGridState?,
-    topInset: androidx.compose.ui.unit.Dp,
-    translateWithScroll: Boolean,
-    expandedHeight: Dp,
-    leadingContent: (@Composable () -> Unit)?,
-    backgroundContent: (@Composable () -> Unit)?,
-    bottomContent: (@Composable () -> Unit)?,
-    bottomContentHeight: Dp,
-    titleContent: @Composable () -> Unit,
-    actionsContent: @Composable RowScope.() -> Unit,
-) {
-    val localSource = LocalHeaderScrollSource.current
-    val activeScrollState = scrollState ?: localSource.scrollState
-    val activeLazyListState = lazyListState ?: localSource.lazyListState
-    val activeLazyGridState = lazyGridState ?: localSource.lazyGridState
-    val (colorPalette, typography) = LocalAppearance.current
-
-    val collapseRangePx = with(androidx.compose.ui.platform.LocalDensity.current) {
-        (expandedHeight - 64.dp).toPx().coerceAtLeast(1f)
-    }
-    val collapseFraction by remember(
-        activeScrollState,
-        activeLazyListState,
-        activeLazyGridState,
-        collapseRangePx,
-    ) {
-        derivedStateOf {
-            when {
-                activeScrollState != null -> activeScrollState.value / collapseRangePx
-                activeLazyListState != null -> {
-                    if (activeLazyListState.firstVisibleItemIndex > 0) 1f
-                    else activeLazyListState.firstVisibleItemScrollOffset / collapseRangePx
-                }
-                activeLazyGridState != null -> {
-                    if (activeLazyGridState.firstVisibleItemIndex > 0) 1f
-                    else activeLazyGridState.firstVisibleItemScrollOffset / collapseRangePx
-                }
-                else -> 0f
-            }.coerceIn(0f, 1f)
-        }
-    }
-
-    val expandedStyle = typography.xxl.medium
-    val collapsedStyle = typography.s.medium
-    val titleScale = (
-            expandedStyle.fontSize.value +
-                    (collapsedStyle.fontSize.value - expandedStyle.fontSize.value) * collapseFraction
-            ) / expandedStyle.fontSize.value.coerceAtLeast(1f)
-    val barHeight = expandedHeight + (64.dp - expandedHeight) * collapseFraction
-    val scaffoldPageTabsHeight = LocalScaffoldPageTabsHeight.current
-    val scaffoldPageTabsContent = LocalScaffoldPageTabsContent.current
+    val palette = LocalAppearance.current.colorPalette
     val headerLeading = leadingContent ?: LocalScaffoldHeaderLeading.current
-    val isExpandedArtworkHeader = backgroundContent != null || expandedHeight > Dimensions.headerHeight
-    val shouldTranslate = translateWithScroll && LocalHeaderTranslateWithScroll.current
+    val pageTabsContent = LocalScaffoldPageTabsContent.current
+    val collapsedFraction = scrollBehavior?.state?.collapsedFraction ?: 0f
 
-    // Keep the real header in sync with HeaderPlaceholder: fade from the page
-    // background into the themed navigation surface instead of transparent black.
-    val headerBackgroundColor = lerp(
-        colorPalette.background0,
-        colorPalette.navigationRail,
-        collapseFraction,
+    val resolvedColors = colors ?: TopAppBarDefaults.mediumTopAppBarColors(
+        containerColor = if (backgroundContent != null) Color.Transparent else palette.background0,
+        scrolledContainerColor = palette.background1,
+        navigationIconContentColor = palette.text,
+        titleContentColor = palette.text,
+        actionIconContentColor = palette.text,
     )
-    val elevation = if (collapseFraction > 0.05f) 3.dp else 0.dp
+    val resolvedInsets = when {
+        windowInsets != null -> windowInsets
+        topInset > 0.dp -> WindowInsets(top = topInset)
+        else -> TopAppBarDefaults.windowInsets
+    }
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(
-                topInset + expandedHeight + scaffoldPageTabsHeight +
-                        if (bottomContent != null) bottomContentHeight else 0.dp
-            )
-            .zIndex(1f)
-            .then(
-                if (activeScrollState != null && shouldTranslate) {
-                    Modifier.graphicsLayer { translationY = activeScrollState.value.toFloat() }
-                } else Modifier
-            )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(topInset + barHeight)
-                .shadow(elevation)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(topInset + barHeight)
-                    .background(headerBackgroundColor),
-            ) {
-                backgroundContent?.let { content ->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { alpha = 1f - collapseFraction }
-                    ) {
-                        content()
-                    }
-                }
-
-                if (isExpandedArtworkHeader) {
-                    headerLeading?.let { content ->
+    CompositionLocalProvider(LocalHeaderCollapseFraction provides collapsedFraction) {
+        Column(modifier = modifier.fillMaxWidth()) {
+            if (backgroundContent != null) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.matchParentSize()) {
+                        backgroundContent()
                         Box(
                             modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(start = 16.dp, top = topInset + 8.dp)
-                                .size(44.dp)
-                                .graphicsLayer { alpha = 1f - collapseFraction }
-                        ) {
-                            content()
-                        }
-                    }
-                }
-                Box(
-                    contentAlignment = if (collapseFraction > 0.8f) Alignment.CenterStart else Alignment.BottomStart,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(
-                            start = 16.dp,
-                            end = 112.dp,
-                            top = topInset,
-                            bottom = (16.dp * (1f - collapseFraction)).coerceAtLeast(0.dp)
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            palette.background0.copy(alpha = 0.92f),
+                                        )
+                                    )
+                                )
                         )
-                        .graphicsLayer {
-                            scaleX = titleScale
-                            scaleY = titleScale
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f + 0.5f * (1f - collapseFraction))
-                        },
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val leadingFraction = if (isExpandedArtworkHeader) collapseFraction else 1f
-                        headerLeading?.let { content ->
-                            Box(
-                                modifier = Modifier
-                                    .width(44.dp * leadingFraction)
-                                    .height(44.dp)
-                                    .clipToBounds()
-                                    .graphicsLayer { alpha = leadingFraction }
-                            ) {
-                                content()
-                            }
-                            Spacer(modifier = Modifier.width(8.dp * leadingFraction))
-                        }
-                        titleContent()
                     }
-                }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .align(if (isExpandedArtworkHeader) Alignment.TopEnd else Alignment.CenterEnd)
-                        .padding(end = 16.dp, top = topInset + (if (isExpandedArtworkHeader) 8.dp else 0.dp))
-                        .heightIn(min = 24.dp),
-                    content = actionsContent,
+                    MediumTopAppBar(
+                        title = titleContent,
+                        navigationIcon = { headerLeading?.invoke() },
+                        actions = actionsContent,
+                        modifier = Modifier.fillMaxWidth(),
+                        windowInsets = resolvedInsets,
+                        colors = resolvedColors,
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
+            } else {
+                MediumTopAppBar(
+                    title = titleContent,
+                    navigationIcon = { headerLeading?.invoke() },
+                    actions = actionsContent,
+                    modifier = Modifier.fillMaxWidth(),
+                    windowInsets = resolvedInsets,
+                    colors = resolvedColors,
+                    scrollBehavior = scrollBehavior,
                 )
             }
-        }
-        scaffoldPageTabsContent?.let { tabs ->
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .offset(y = topInset + barHeight)
-                    .height(scaffoldPageTabsHeight)
-                    .zIndex(2f)
-            ) {
-                tabs()
-            }
-        }
-        bottomContent?.let { content ->
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .offset(y = topInset + barHeight + scaffoldPageTabsHeight)
-                    .height(bottomContentHeight)
-                    .zIndex(2f)
-            ) {
-                content()
-            }
+
+            pageTabsContent?.invoke()
+            bottomContent?.invoke()
         }
     }
 }
 
+/** Skeleton header matching MediumTopAppBar geometry. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HeaderPlaceholder(
     modifier: Modifier = Modifier,
-    scrollState: ScrollState? = null,
-    lazyListState: LazyListState? = null,
-    lazyGridState: LazyGridState? = null,
+    @Suppress("UNUSED_PARAMETER") scrollState: ScrollState? = null,
+    @Suppress("UNUSED_PARAMETER") lazyListState: LazyListState? = null,
+    @Suppress("UNUSED_PARAMETER") lazyGridState: LazyGridState? = null,
     topInset: Dp = 0.dp,
-    expandedHeight: Dp = Dimensions.headerHeight,
+    @Suppress("UNUSED_PARAMETER") expandedHeight: Dp = Dimensions.headerHeight,
 ) {
-    val (colorPalette, typography) = LocalAppearance.current
-    val localSource = LocalHeaderScrollSource.current
-    val activeScrollState = scrollState ?: localSource.scrollState
-    val activeLazyListState = lazyListState ?: localSource.lazyListState
-    val activeLazyGridState = lazyGridState ?: localSource.lazyGridState
+    val palette = LocalAppearance.current.colorPalette
+    val leading = LocalScaffoldHeaderLeading.current
+    val tabs = LocalScaffoldPageTabsContent.current
+    val resolvedInsets = if (topInset > 0.dp) WindowInsets(top = topInset) else TopAppBarDefaults.windowInsets
 
-    val collapseRangePx = with(androidx.compose.ui.platform.LocalDensity.current) {
-        (expandedHeight - 64.dp).toPx().coerceAtLeast(1f)
-    }
-    val fraction by remember(activeScrollState, activeLazyListState, activeLazyGridState, collapseRangePx) {
-        derivedStateOf {
-            when {
-                activeScrollState != null -> activeScrollState.value / collapseRangePx
-                activeLazyListState != null -> if (activeLazyListState.firstVisibleItemIndex > 0) 1f
-                else activeLazyListState.firstVisibleItemScrollOffset / collapseRangePx
-                activeLazyGridState != null -> if (activeLazyGridState.firstVisibleItemIndex > 0) 1f
-                else activeLazyGridState.firstVisibleItemScrollOffset / collapseRangePx
-                else -> 0f
-            }.coerceIn(0f, 1f)
-        }
-    }
-
-    val barHeight = expandedHeight + (64.dp - expandedHeight) * fraction
-    val scaffoldPageTabsHeight = LocalScaffoldPageTabsHeight.current
-    val scaffoldPageTabsContent = LocalScaffoldPageTabsContent.current
-    val shouldTranslate = LocalHeaderTranslateWithScroll.current
-    val headerLeading = LocalScaffoldHeaderLeading.current
-    val isExpandedArtworkHeader = expandedHeight > Dimensions.headerHeight
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(topInset + expandedHeight + scaffoldPageTabsHeight)
-            .zIndex(1f)
-            .then(
-                if (activeScrollState != null && shouldTranslate) Modifier.graphicsLayer {
-                    translationY = activeScrollState.value.toFloat()
-                } else Modifier
-            )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(topInset + barHeight)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(topInset + barHeight)
-                    .background(lerp(colorPalette.background0, colorPalette.navigationRail, fraction)),
-            ) {
-                if (isExpandedArtworkHeader) {
-                    headerLeading?.let { content ->
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(start = 16.dp, top = topInset + 8.dp)
-                                .size(44.dp)
-                                .graphicsLayer { alpha = 1f - fraction }
-                        ) {
-                            content()
-                        }
-                    }
-                }
+    Column(modifier = modifier.fillMaxWidth()) {
+        MediumTopAppBar(
+            title = {
                 Box(
-                    contentAlignment = Alignment.BottomStart,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 16.dp, end = 112.dp, top = topInset, bottom = 16.dp * (1f - fraction))
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val leadingFraction = if (isExpandedArtworkHeader) fraction else 1f
-                        headerLeading?.let { content ->
-                            Box(
-                                modifier = Modifier
-                                    .width(44.dp * leadingFraction)
-                                    .height(44.dp)
-                                    .clipToBounds()
-                                    .graphicsLayer { alpha = leadingFraction }
-                            ) { content() }
-                            Spacer(modifier = Modifier.width(8.dp * leadingFraction))
-                        }
-                        Box(
-                            modifier = Modifier
-                                .background(colorPalette.shimmer)
-                                .fillMaxWidth(remember { 0.25f + Random.nextFloat() * 0.5f })
-                        ) {
-                            BasicText(
-                                text = "",
-                                style = typography.xxl.medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        scaffoldPageTabsContent?.let { tabs ->
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .offset(y = topInset + barHeight)
-                    .height(scaffoldPageTabsHeight)
-                    .zIndex(2f)
-            ) {
-                tabs()
-            }
-        }
+                        .fillMaxWidth(0.46f)
+                        .height(24.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(palette.shimmer)
+                )
+            },
+            navigationIcon = { leading?.invoke() },
+            actions = {},
+            modifier = Modifier.fillMaxWidth(),
+            windowInsets = resolvedInsets,
+            colors = TopAppBarDefaults.mediumTopAppBarColors(
+                containerColor = palette.background0,
+                scrolledContainerColor = palette.background1,
+                navigationIconContentColor = palette.text,
+                titleContentColor = palette.text,
+                actionIconContentColor = palette.text,
+            ),
+        )
+
+        tabs?.invoke()
     }
 }
 
+@Composable
+fun rememberMergedPadding(innerPadding: PaddingValues): PaddingValues {
+    val layoutDirection = LocalLayoutDirection.current
+    val playerBottomInset = LocalPlayerAwareWindowInsets.current
+        .asPaddingValues()
+        .calculateBottomPadding()
+
+    return PaddingValues(
+        start = innerPadding.calculateStartPadding(layoutDirection),
+        top = innerPadding.calculateTopPadding(),
+        end = innerPadding.calculateEndPadding(layoutDirection),
+        bottom = maxOf(innerPadding.calculateBottomPadding(), playerBottomInset),
+    )
+}

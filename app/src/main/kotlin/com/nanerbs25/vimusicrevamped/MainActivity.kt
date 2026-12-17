@@ -1,3 +1,4 @@
+@file:Suppress("DEPRECATION", "OVERRIDE_DEPRECATION", "TYPEALIAS_EXPANSION_DEPRECATION")
 package com.nanerbs25.vimusicrevamped
 
 import android.content.ComponentName
@@ -21,13 +22,12 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material.ripple.LocalRippleTheme
 import androidx.compose.material.ripple.RippleAlpha
@@ -85,18 +85,20 @@ import com.nanerbs25.vimusicrevamped.ui.components.rememberBottomSheetState
 import androidx.compose.animation.core.animateFloatAsState
 import com.nanerbs25.vimusicrevamped.ui.components.themed.AdaptiveNavigationBar
 import com.nanerbs25.vimusicrevamped.ui.components.themed.BottomNavigationBarHeight
-import com.nanerbs25.vimusicrevamped.ui.components.themed.TabletPortraitBottomNavigationBarHeight
 import com.nanerbs25.vimusicrevamped.ui.components.themed.BottomNavigationState
 import com.nanerbs25.vimusicrevamped.ui.screens.albumRoute
 import com.nanerbs25.vimusicrevamped.ui.screens.artistRoute
 import com.nanerbs25.vimusicrevamped.ui.screens.home.HomeScreen
+import com.nanerbs25.vimusicrevamped.ui.screens.player.CollapsedPlayer
 import com.nanerbs25.vimusicrevamped.ui.screens.player.Player
 import com.nanerbs25.vimusicrevamped.ui.screens.playlistRoute
 import com.nanerbs25.vimusicrevamped.ui.styling.Appearance
 import com.nanerbs25.vimusicrevamped.ui.styling.Dimensions
 import com.nanerbs25.vimusicrevamped.ui.styling.LocalAppearance
 import com.nanerbs25.vimusicrevamped.ui.styling.colorPaletteOf
+import com.nanerbs25.vimusicrevamped.ui.styling.PureBlackColorPalette
 import com.nanerbs25.vimusicrevamped.ui.styling.dynamicColorPaletteOf
+import com.nanerbs25.vimusicrevamped.ui.styling.extractArtworkColor
 import com.nanerbs25.vimusicrevamped.ui.styling.typographyOf
 import com.nanerbs25.vimusicrevamped.utils.asMediaItem
 import com.nanerbs25.vimusicrevamped.utils.colorPaletteModeKey
@@ -106,14 +108,16 @@ import com.nanerbs25.vimusicrevamped.utils.getEnum
 import com.nanerbs25.vimusicrevamped.utils.intent
 import com.nanerbs25.vimusicrevamped.utils.isAtLeastAndroid12
 import com.nanerbs25.vimusicrevamped.utils.isAtLeastAndroid6
-import com.nanerbs25.vimusicrevamped.utils.isAtLeastAndroid8
 import com.nanerbs25.vimusicrevamped.utils.preferences
+import com.nanerbs25.vimusicrevamped.utils.shouldBePlaying
 import androidx.compose.ui.unit.Density
 import com.nanerbs25.vimusicrevamped.enums.UiScale
+import com.nanerbs25.vimusicrevamped.utils.queueLoopEnabledKey
 import com.nanerbs25.vimusicrevamped.utils.rememberPreference
 import com.nanerbs25.vimusicrevamped.utils.uiScaleKey
 import com.nanerbs25.vimusicrevamped.utils.thumbnailRoundnessKey
-import com.nanerbs25.vimusicrevamped.utils.useSystemFontKey
+import com.nanerbs25.vimusicrevamped.enums.AppFont
+import com.nanerbs25.vimusicrevamped.utils.appFontKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filterNotNull
@@ -154,19 +158,28 @@ class MainActivity : ComponentActivity(), PersistMapOwner {
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            window.attributes.layoutInDisplayCutoutMode =
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else {
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+        }
+
         if (isAtLeastAndroid12) {
             splashScreen.setOnExitAnimationListener { splashScreenView ->
                 splashScreenView.iconView?.animate()
-                    ?.scaleX(1.15f)
-                    ?.scaleY(1.15f)
+                    ?.scaleX(1.20f)
+                    ?.scaleY(1.20f)
                     ?.alpha(0f)
-                    ?.setDuration(260L)
+                    ?.setDuration(320L)
                     ?.setInterpolator(AccelerateDecelerateInterpolator())
                     ?.start()
 
                 splashScreenView.animate()
                     .alpha(0f)
-                    .setDuration(260L)
+                    .setDuration(320L)
                     .setInterpolator(AccelerateDecelerateInterpolator())
                     .withEndAction {
                         splashScreenView.remove()
@@ -190,9 +203,10 @@ class MainActivity : ComponentActivity(), PersistMapOwner {
                     val colorPaletteName = getEnum(colorPaletteNameKey, ColorPaletteName.Dynamic)
                     val colorPaletteMode = getEnum(colorPaletteModeKey, ColorPaletteMode.System)
                     val thumbnailRoundness =
-                        getEnum(thumbnailRoundnessKey, ThumbnailRoundness.Default)
+                        getEnum(thumbnailRoundnessKey, ThumbnailRoundness.Heavy)
 
-                    val useSystemFont = getBoolean(useSystemFontKey, false)
+                    val appFont =
+                        getEnum(appFontKey, AppFont.Montserrat)
 
                     val colorPalette =
                         colorPaletteOf(colorPaletteName, colorPaletteMode, isSystemInDarkTheme)
@@ -202,7 +216,7 @@ class MainActivity : ComponentActivity(), PersistMapOwner {
                     mutableStateOf(
                         Appearance(
                             colorPalette = colorPalette,
-                            typography = typographyOf(colorPalette.text, useSystemFont),
+                            typography = typographyOf(colorPalette.text, appFont),
                             thumbnailRoundness = thumbnailRoundness
                         )
                     )
@@ -211,95 +225,80 @@ class MainActivity : ComponentActivity(), PersistMapOwner {
 
             DisposableEffect(binder, isSystemInDarkTheme) {
                 var bitmapListenerJob: Job? = null
+                var currentBitmap: Bitmap? = null
 
-                fun setDynamicPalette(colorPaletteMode: ColorPaletteMode) {
-                    val isDark =
-                        colorPaletteMode == ColorPaletteMode.Dark || (colorPaletteMode == ColorPaletteMode.System && isSystemInDarkTheme)
+                fun updatePaletteWithBitmap(bitmap: Bitmap?, force: Boolean = false) {
+                    if (!force && bitmap != null && bitmap === currentBitmap) return
+                    currentBitmap = bitmap
 
-                    binder?.setBitmapListener { bitmap: Bitmap? ->
-                        if (bitmap == null) {
-                            val colorPalette =
-                                colorPaletteOf(
-                                    ColorPaletteName.Dynamic,
-                                    colorPaletteMode,
-                                    isSystemInDarkTheme
-                                )
+                    val colorPaletteName = preferences.getEnum(colorPaletteNameKey, ColorPaletteName.Dynamic)
+                    val colorPaletteMode = preferences.getEnum(colorPaletteModeKey, ColorPaletteMode.System)
+                    val isDark = colorPaletteMode == ColorPaletteMode.Dark ||
+                            (colorPaletteMode == ColorPaletteMode.System && isSystemInDarkTheme)
 
-                            setSystemBarAppearance(colorPalette.isDark)
+                    bitmapListenerJob?.cancel()
 
+                    // Keep the previous palette while a new track's artwork is still loading
+                    if (bitmap == null) {
+                        if (force) {
+                            val basePalette = colorPaletteOf(colorPaletteName, colorPaletteMode, isSystemInDarkTheme)
+                            setSystemBarAppearance(basePalette.isDark)
                             appearance = appearance.copy(
-                                colorPalette = colorPalette,
-                                typography = appearance.typography.copy(colorPalette.text)
+                                colorPalette = basePalette,
+                                typography = appearance.typography.copy(basePalette.text)
                             )
-
-                            return@setBitmapListener
                         }
+                        return
+                    }
 
-                        bitmapListenerJob = coroutineScope.launch(Dispatchers.IO) {
-                            dynamicColorPaletteOf(bitmap, isDark)?.let {
-                                withContext(Dispatchers.Main) {
-                                    setSystemBarAppearance(it.isDark)
-                                }
-                                appearance = appearance.copy(
-                                    colorPalette = it,
-                                    typography = appearance.typography.copy(it.text)
-                                )
+                    bitmapListenerJob = coroutineScope.launch(Dispatchers.Default) {
+                        val updatedPalette = if (colorPaletteName == ColorPaletteName.Dynamic) {
+                            dynamicColorPaletteOf(bitmap, isDark)
+                        } else {
+                            val basePalette = colorPaletteOf(colorPaletteName, colorPaletteMode, isSystemInDarkTheme)
+                            val artworkTint = if (basePalette === PureBlackColorPalette) {
+                                null
+                            } else {
+                                extractArtworkColor(bitmap, isDark, basePalette.background2)
                             }
+                            basePalette.copy(artworkColor = artworkTint)
+                        } ?: return@launch
+
+                        withContext(Dispatchers.Main) {
+                            setSystemBarAppearance(updatedPalette.isDark)
+                            appearance = appearance.copy(
+                                colorPalette = updatedPalette,
+                                typography = appearance.typography.copy(updatedPalette.text)
+                            )
                         }
                     }
+                }
+
+                binder?.setBitmapListener { bitmap ->
+                    updatePaletteWithBitmap(bitmap)
                 }
 
                 val listener =
                     SharedPreferences.OnSharedPreferenceChangeListener { sharedPreferences, key ->
                         when (key) {
                             colorPaletteNameKey, colorPaletteModeKey -> {
-                                val colorPaletteName =
-                                    sharedPreferences.getEnum(
-                                        colorPaletteNameKey,
-                                        ColorPaletteName.Dynamic
-                                    )
-
-                                val colorPaletteMode =
-                                    sharedPreferences.getEnum(
-                                        colorPaletteModeKey,
-                                        ColorPaletteMode.System
-                                    )
-
-                                if (colorPaletteName == ColorPaletteName.Dynamic) {
-                                    setDynamicPalette(colorPaletteMode)
-                                } else {
-                                    bitmapListenerJob?.cancel()
-                                    binder?.setBitmapListener(null)
-
-                                    val colorPalette = colorPaletteOf(
-                                        colorPaletteName,
-                                        colorPaletteMode,
-                                        isSystemInDarkTheme
-                                    )
-
-                                    setSystemBarAppearance(colorPalette.isDark)
-
-                                    appearance = appearance.copy(
-                                        colorPalette = colorPalette,
-                                        typography = appearance.typography.copy(colorPalette.text),
-                                    )
-                                }
+                                updatePaletteWithBitmap(currentBitmap, force = true)
                             }
 
                             thumbnailRoundnessKey -> {
                                 val thumbnailRoundness =
-                                    sharedPreferences.getEnum(key, ThumbnailRoundness.Default)
+                                    sharedPreferences.getEnum(key, ThumbnailRoundness.Heavy)
 
                                 appearance = appearance.copy(
                                     thumbnailRoundness = thumbnailRoundness
                                 )
                             }
 
-                            uiScaleKey, useSystemFontKey -> {
-                                val useSystemFont = sharedPreferences.getBoolean(useSystemFontKey, false)
+                            uiScaleKey, appFontKey -> {
+                                val appFont = sharedPreferences.getEnum(key, AppFont.Montserrat)
 
                                 appearance = appearance.copy(
-                                    typography = typographyOf(appearance.colorPalette.text, useSystemFont),
+                                    typography = typographyOf(appearance.colorPalette.text, appFont),
                                 )
                             }
                         }
@@ -307,11 +306,6 @@ class MainActivity : ComponentActivity(), PersistMapOwner {
 
                 with(preferences) {
                     registerOnSharedPreferenceChangeListener(listener)
-
-                    val colorPaletteName = getEnum(colorPaletteNameKey, ColorPaletteName.Dynamic)
-                    if (colorPaletteName == ColorPaletteName.Dynamic) {
-                        setDynamicPalette(getEnum(colorPaletteModeKey, ColorPaletteMode.System))
-                    }
 
                     onDispose {
                         bitmapListenerJob?.cancel()
@@ -321,21 +315,9 @@ class MainActivity : ComponentActivity(), PersistMapOwner {
                 }
             }
 
-            val rippleTheme =
-                remember(appearance.colorPalette.text, appearance.colorPalette.isDark) {
-                    object : RippleTheme {
-                        @Composable
-                        override fun defaultColor(): Color = RippleTheme.defaultRippleColor(
-                            contentColor = appearance.colorPalette.text,
-                            lightTheme = !appearance.colorPalette.isDark
-                        )
-
-                        @Composable
-                        override fun rippleAlpha(): RippleAlpha = RippleTheme.defaultRippleAlpha(
-                            contentColor = appearance.colorPalette.text,
-                            lightTheme = !appearance.colorPalette.isDark
-                        )
-                    }
+            val rippleConfiguration =
+                remember(appearance.colorPalette.text) {
+                    androidx.compose.material3.RippleConfiguration(color = appearance.colorPalette.text)
                 }
 
             val shimmerTheme = remember {
@@ -394,7 +376,7 @@ class MainActivity : ComponentActivity(), PersistMapOwner {
 
             CompositionLocalProvider(LocalDensity provides scaledDensity) {
                 androidx.compose.material3.MaterialTheme(colorScheme = m3ColorScheme) {
-                    BoxWithConstraints(
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(appearance.colorPalette.background0)
@@ -403,169 +385,125 @@ class MainActivity : ComponentActivity(), PersistMapOwner {
                 val windowsInsets = WindowInsets.systemBars
                 val bottomDp = with(density) { windowsInsets.getBottom(density).toDp() }
                 val isTablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
-                val isTabletLandscape = isTablet && maxWidth > maxHeight
-                val isTabletPortrait = isTablet && !isTabletLandscape
-                val navigationRailWidth = if (isTabletLandscape) {
-                    Dimensions.navigationRailWidthLandscape
-                } else 0.dp
-                val navigationBarHeight = if (isTabletPortrait) {
-                    TabletPortraitBottomNavigationBarHeight
-                } else BottomNavigationBarHeight
-                val navigationBottomInset = if (isTabletLandscape) {
-                    0.dp
-                } else {
-                    bottomDp + navigationBarHeight
-                }
-                val bottomNavigationHeight = if (isTabletLandscape) 0.dp else navigationBarHeight
+                val navigationBarHeight = BottomNavigationBarHeight
 
-                val playerBottomSheetState = rememberBottomSheetState(
-                    dismissedBound = 0.dp,
-                    collapsedBound = Dimensions.collapsedPlayer + bottomDp + bottomNavigationHeight,
-                    expandedBound = maxHeight,
-                )
-                val queueBottomSheetState = rememberBottomSheetState(
-                    dismissedBound = 0.dp,
-                    collapsedBound = 72.dp,
-                    expandedBound = maxHeight,
-                    initialAnchor = collapsedAnchor
-                )
+                var isPlayerExpanded by rememberSaveable { mutableStateOf(launchedFromNotification) }
+
+                val player = binder?.player
+                val currentMediaItem = player?.currentMediaItem
+                val shouldBePlaying = player?.shouldBePlaying == true
+                val currentPlaybackState = player?.playbackState ?: Player.STATE_IDLE
+
+                val miniPlayerHeight = if (currentMediaItem != null) Dimensions.collapsedPlayer + 8.dp else 0.dp
+                val totalBottomInset = bottomDp + navigationBarHeight + miniPlayerHeight
 
                 val playerAwareWindowInsets by remember(
                     bottomDp,
-                    isTabletLandscape,
-                    navigationBottomInset
+                    currentMediaItem
                 ) {
                     derivedStateOf {
-                        val bottom = if (isTabletLandscape) {
-                            playerBottomSheetState.value.coerceIn(
-                                bottomDp,
-                                playerBottomSheetState.collapsedBound
-                            )
-                        } else {
-                            (playerBottomSheetState.value - navigationBottomInset)
-                                .coerceIn(0.dp, Dimensions.collapsedPlayer)
-                        }
-
                         windowsInsets
                             .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
-                            .add(WindowInsets(bottom = bottom))
+                            .add(WindowInsets(bottom = totalBottomInset))
                     }
                 }
                 val menuState = remember { MenuState() }
-                val menuVisibleFraction by animateFloatAsState(
-                    targetValue = if (menuState.isDisplayed) 0f else 1f,
-                    animationSpec = tween(durationMillis = 300)
-                )
 
                 CompositionLocalProvider(
                     LocalAppearance provides appearance,
-                    LocalIndication provides rememberRipple(bounded = true),
-                    LocalRippleTheme provides rippleTheme,
+                    LocalIndication provides androidx.compose.material3.ripple(bounded = true),
+                    androidx.compose.material3.LocalRippleConfiguration provides rippleConfiguration,
                     LocalShimmerTheme provides shimmerTheme,
                     LocalPlayerServiceBinder provides binder,
                     LocalPlayerAwareWindowInsets provides playerAwareWindowInsets,
                     LocalMenuState provides menuState,
                     LocalLayoutDirection provides LayoutDirection.Ltr
                 ) {
+                    // 1. Underlying Main Application Content (HomeScreen)
                     HomeScreen(
                         onPlaylistUrl = { url ->
                             onNewIntent(Intent.parseUri(url, 0))
                         },
                         bottomNavigationState = bottomNavigationState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(
-                                start = navigationRailWidth,
-                                bottom = navigationBottomInset
-                            )
+                        modifier = Modifier.fillMaxSize()
                     )
 
-                    val navigationVisibleFractionProvider = remember(playerBottomSheetState, menuState) {
-                        {
-                            val menuFraction = if (menuState.isDisplayed) 0f else menuVisibleFraction
-                            ((1f - playerBottomSheetState.progress / 0.7f).coerceIn(0f, 1f) * menuFraction).coerceIn(0f, 1f)
-                        }
-                    }
-
-                    Player(
-                        layoutState = playerBottomSheetState,
-                        queueLayoutState = queueBottomSheetState,
-                        bottomNavigationHeight = bottomNavigationHeight,
-                        navigationVisibleFractionProvider = navigationVisibleFractionProvider,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                    )
-
-                    BottomSheetMenu(
-                        state = menuState,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                    )
-
+                    // 2. Bottom Navigation Bar - Stationary background layer
                     AdaptiveNavigationBar(
-                        isTabletLandscape = isTabletLandscape,
-                        isTabletPortrait = isTabletPortrait,
+                        isTablet = isTablet,
                         selectedIndex = bottomNavigationState.selectedIndex,
                         onItemSelected = bottomNavigationState::select,
-                        visibleFractionProvider = navigationVisibleFractionProvider,
-                        modifier = if (isTabletLandscape) {
-                            Modifier
-                                .align(Alignment.TopStart)
-                                .padding(
-                                    bottom = maxOf(bottomDp, playerBottomSheetState.value)
-                                )
-                        } else {
-                            Modifier.align(Alignment.BottomCenter)
-                        }
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+
+                    val currentBinder = binder
+                    // 3. Standalone Mini-Player Overlay
+                    if (currentMediaItem != null && currentBinder != null) {
+                        CollapsedPlayer(
+                            binder = currentBinder,
+                            mediaItem = currentMediaItem,
+                            shouldBePlaying = shouldBePlaying,
+                            currentPlaybackState = currentPlaybackState,
+                            onExpand = { isPlayerExpanded = true },
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                        )
+                    }
+
+                    // 4. Standalone Full-Screen Expanded Player Overlay with Dark Scrim
+                    if (currentBinder != null) {
+                        Player(
+                            isExpanded = isPlayerExpanded,
+                            onCollapse = { isPlayerExpanded = false },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    // 5. Context Menu Sheet
+                    BottomSheetMenu(
+                        state = menuState,
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
 
                 DisposableEffect(binder?.player) {
-                    val player = binder?.player ?: return@DisposableEffect onDispose { }
+                    val p = binder?.player ?: return@DisposableEffect onDispose { }
 
-                    if (player.currentMediaItem == null) {
-                        if (!playerBottomSheetState.isDismissed) {
-                            playerBottomSheetState.dismiss()
-                        }
-                    } else {
-                        if (playerBottomSheetState.isDismissed) {
-                            if (launchedFromNotification) {
-                                intent.replaceExtras(Bundle())
-                                playerBottomSheetState.expand(tween(700))
-                            } else {
-                                playerBottomSheetState.collapse(tween(700))
-                            }
-                        }
+                    if (p.currentMediaItem == null) {
+                        isPlayerExpanded = false
+                    } else if (launchedFromNotification) {
+                        intent.replaceExtras(Bundle())
+                        isPlayerExpanded = true
                     }
 
                     val listener = object : Player.Listener {
                         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && mediaItem != null) {
-                                if (mediaItem.mediaMetadata.extras?.getBoolean("isFromPersistentQueue") != true) {
-                                    playerBottomSheetState.expand(tween(500))
-                                } else {
-                                    playerBottomSheetState.collapse(tween(700))
+                            if (mediaItem != null) {
+                                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+                                    val isPersistent = mediaItem.mediaMetadata.extras?.getBoolean("isFromPersistentQueue") == true
+                                    if (!isPersistent) {
+                                        isPlayerExpanded = true
+                                    }
                                 }
                             }
                         }
                     }
 
-                    player.addListener(listener)
+                    p.addListener(listener)
 
-                    onDispose { player.removeListener(listener) }
+                    onDispose { p.removeListener(listener) }
                 }
             }
         }
     }
     }
 
-        onNewIntent(intent)
+        intent?.let { onNewIntent(it) }
     }
 
-    override fun onNewIntent(intent: Intent?) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
 
-        val uri = intent?.data ?: return
+        val uri = intent.data ?: return
 
         intent.data = null
         this.intent = null
@@ -574,11 +512,11 @@ class MainActivity : ComponentActivity(), PersistMapOwner {
 
         lifecycleScope.launch(Dispatchers.IO) {
             when (val path = uri.pathSegments.firstOrNull()) {
-                "playlist" -> uri.getQueryParameter("list")?.let { playlistId ->
+                 "playlist" -> uri.getQueryParameter("list")?.let { playlistId ->
                     val browseId = "VL$playlistId"
 
                     if (playlistId.startsWith("OLAK5uy_")) {
-                        Innertube.playlistPage(BrowseBody(browseId = browseId))?.getOrNull()?.let {
+                        Innertube.playlistPage(browseId = browseId)?.getOrNull()?.let {
                             it.songsPage?.items?.firstOrNull()?.album?.endpoint?.browseId?.let { browseId ->
                                 albumRoute.ensureGlobal(browseId)
                             }
@@ -634,9 +572,11 @@ class MainActivity : ComponentActivity(), PersistMapOwner {
                 (if (isDark) Color.Transparent else Color.Black.copy(alpha = 0.2f)).toArgb()
         }
 
-        if (!isAtLeastAndroid8) {
-            window.navigationBarColor =
-                (if (isDark) Color.Transparent else Color.Black.copy(alpha = 0.2f)).toArgb()
+        // Draw Compose content/gradient underneath the system navigation area on every
+        // supported Android version. Android 10+ may otherwise add an opaque contrast scrim.
+        window.navigationBarColor = Color.Transparent.toArgb()
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
         }
     }
 }

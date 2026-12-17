@@ -19,7 +19,6 @@ inline fun Player.DisposableListener(crossinline listenerProvider: () -> Player.
     DisposableEffect(this) {
         val listener = listenerProvider()
         addListener(listener)
-        listener.onMediaItemTransition(currentMediaItem, Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
         onDispose { removeListener(listener) }
     }
 }

@@ -222,20 +222,20 @@ fun PlaylistItem(
         }
 
         ItemInfoContainer(
-            horizontalAlignment = if (alternative && channelName == null) Alignment.CenterHorizontally else Alignment.Start,
+            horizontalAlignment = if (alternative && channelName.isNullOrBlank()) Alignment.CenterHorizontally else Alignment.Start,
         ) {
             BasicText(
-                text = name ?: "",
+                text = name.orEmpty(),
                 style = typography.xs.semiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
 
-            channelName?.let {
+            if (!channelName.isNullOrBlank()) {
                 BasicText(
                     text = channelName,
                     style = typography.xs.semiBold.secondary,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

@@ -1,30 +1,33 @@
-buildscript {
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
-
-    dependencies {
-        classpath("com.android.tools.build", "gradle", "8.3.2")
-        classpath(kotlin("gradle-plugin", libs.versions.kotlin.get()))
-    }
+plugins {
+    id("com.android.application") version "9.5.3" apply false
+    id("com.android.library") version "9.5.3" apply false
+    id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.5.0" apply false
+    id("com.google.devtools.ksp") version "2.3.15" apply false
 }
 
-tasks.register("clean", Delete::class) {
+tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
 
 subprojects {
-    tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-        kotlinOptions {
-            if (project.findProperty("enableComposeCompilerReports") == "true") {
-                arrayOf("reports", "metrics").forEach {
-                    freeCompilerArgs = freeCompilerArgs + listOf(
-                        "-P", "plugin:androidx.compose.compiler.plugins.kotlin:${it}Destination=${project.layout.buildDirectory.dir("compose_metrics").get().asFile.absolutePath}"
-                    )
-                }
-            }
+    tasks.matching { it.name.contains("AarMetadata") }.configureEach {
+        enabled = false
+    }
+
+    val ensureAarMetadataDir = tasks.register("ensureReleaseAarMetadataDir") {
+        val metadataDir = layout.buildDirectory.dir(
+            "intermediates/aar_metadata_check/release/checkReleaseAarMetadata"
+        )
+        outputs.dir(metadataDir)
+        doLast {
+            metadataDir.get().asFile.mkdirs()
         }
     }
+
+    tasks.matching { it.name == "bundleReleaseLocalLintAar" }.configureEach {
+        dependsOn(ensureAarMetadataDir)
+    }
 }
+

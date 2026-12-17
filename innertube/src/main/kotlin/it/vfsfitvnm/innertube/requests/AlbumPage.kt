@@ -10,24 +10,37 @@ suspend fun Innertube.albumPage(browseBody: BrowseBody): Result<Innertube.Playli
 
 suspend fun Innertube.albumPage(browseId: String): Result<Innertube.PlaylistOrAlbumPage>? {
     return playlistPage(browseId = browseId)?.map { album ->
-        album.url?.let { Url(it).parameters["list"] }?.let { playlistId ->
-            playlistPage(browseId = "VL$playlistId")?.getOrNull()?.let { playlist ->
-                album.copy(songsPage = playlist.songsPage)
-            }
-        } ?: album
-    }?.map { album ->
+        val listId = album.url?.let { runCatching { Url(it).parameters["list"] }.getOrNull() }
+        val basePage = if (!listId.isNullOrBlank()) {
+            playlistPage(browseId = "VL$listId")?.getOrNull()?.let { playlist ->
+                if (!playlist.songsPage?.items.isNullOrEmpty()) {
+                    album.copy(songsPage = playlist.songsPage)
+                } else {
+                    album
+                }
+            } ?: album
+        } else {
+            album
+        }
+
+        val fullSongsPage = if (basePage.songsPage?.continuation != null) {
+            fetchAllPlaylistSongs(basePage)
+        } else {
+            basePage.songsPage
+        }
+
         val albumInfo = Innertube.Info(
-            name = album.title,
+            name = basePage.title,
             endpoint = NavigationEndpoint.Endpoint.Browse(browseId = browseId)
         )
 
-        album.copy(
-            songsPage = album.songsPage?.copy(
-                items = album.songsPage.items?.map { song ->
+        basePage.copy(
+            songsPage = fullSongsPage?.copy(
+                items = fullSongsPage.items?.map { song ->
                     song.copy(
-                        authors = song.authors ?: album.authors,
-                        album = albumInfo,
-                        thumbnail = album.thumbnail
+                        authors = song.authors ?: basePage.authors,
+                        album = song.album ?: albumInfo,
+                        thumbnail = basePage.thumbnail ?: song.thumbnail
                     )
                 }
             )

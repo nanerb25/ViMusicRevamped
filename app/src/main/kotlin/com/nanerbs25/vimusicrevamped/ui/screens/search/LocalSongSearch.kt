@@ -136,7 +136,7 @@ fun LocalSongSearch(
                                 )
                             }
                         )
-                        .animateItemPlacement()
+                        .animateItem()
                 )
             }
         }

@@ -6,9 +6,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,15 +21,28 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.nanerbs25.vimusicrevamped.ui.components.themed.rememberMergedPadding
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.vfsfitvnm.compose.persist.persistList
@@ -44,27 +58,33 @@ import com.nanerbs25.vimusicrevamped.ui.components.themed.FloatingActionsContain
 import com.nanerbs25.vimusicrevamped.ui.components.themed.Header
 import com.nanerbs25.vimusicrevamped.ui.components.themed.HeaderIconButton
 import com.nanerbs25.vimusicrevamped.ui.components.themed.InHistoryMediaItemMenu
+import com.nanerbs25.vimusicrevamped.ui.components.themed.SecondaryTextButton
+import com.nanerbs25.vimusicrevamped.ui.components.themed.SectionHeader
 import com.nanerbs25.vimusicrevamped.ui.items.SongItem
 import com.nanerbs25.vimusicrevamped.ui.styling.Dimensions
 import com.nanerbs25.vimusicrevamped.ui.styling.LocalAppearance
 import com.nanerbs25.vimusicrevamped.ui.styling.onOverlay
 import com.nanerbs25.vimusicrevamped.ui.styling.overlay
 import com.nanerbs25.vimusicrevamped.ui.styling.px
+import com.nanerbs25.vimusicrevamped.utils.align
 import com.nanerbs25.vimusicrevamped.utils.asMediaItem
 import com.nanerbs25.vimusicrevamped.utils.center
 import com.nanerbs25.vimusicrevamped.utils.color
 import com.nanerbs25.vimusicrevamped.utils.forcePlayAtIndex
+import com.nanerbs25.vimusicrevamped.utils.withPlayingFrom
+import com.nanerbs25.vimusicrevamped.utils.medium
 import com.nanerbs25.vimusicrevamped.utils.rememberPreference
 import com.nanerbs25.vimusicrevamped.utils.secondary
 import com.nanerbs25.vimusicrevamped.utils.semiBold
 import com.nanerbs25.vimusicrevamped.utils.songSortByKey
 import com.nanerbs25.vimusicrevamped.utils.songSortOrderKey
+import com.nanerbs25.vimusicrevamped.ui.components.themed.animatedCombinedClickable
 
 @ExperimentalFoundationApi
 @ExperimentalAnimationApi
 @Composable
 fun HomeSongs(
-    onSearchClick: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onSearchClick: () -> Unit = {},
     onSelectLocalMusic: () -> Unit
 ) {
     val (colorPalette, typography) = LocalAppearance.current
@@ -79,6 +99,16 @@ fun HomeSongs(
     var sortOrder by rememberPreference(songSortOrderKey, SortOrder.Descending)
 
     var items by persistList<Song>("home/songs")
+    var isSearching by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+
+    val filteredItems = remember(items, searchQuery) {
+        if (searchQuery.isBlank()) items
+        else items.filter { song ->
+            song.title.contains(searchQuery, ignoreCase = true) ||
+                (song.artistsText?.contains(searchQuery, ignoreCase = true) == true)
+        }
+    }
 
     LaunchedEffect(sortBy, sortOrder) {
         Database.songs(sortBy, sortOrder).collect { items = it }
@@ -89,30 +119,49 @@ fun HomeSongs(
         animationSpec = tween(durationMillis = 400, easing = LinearEasing)
     )
 
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val lazyListState = rememberLazyListState()
-    val topInset = LocalPlayerAwareWindowInsets.current
-        .only(WindowInsetsSides.Top)
-        .asPaddingValues()
-        .calculateTopPadding()
 
-    Box(
+    Scaffold(
         modifier = Modifier
-            .background(colorPalette.background0)
             .fillMaxSize()
-    ) {
-        LazyColumn(
-            state = lazyListState,
-            contentPadding = LocalPlayerAwareWindowInsets.current
-                .only(WindowInsetsSides.Bottom + WindowInsetsSides.End).asPaddingValues(),
-        ) {
-            stickyHeader(
-                key = "header",
-                contentType = 0
-            ) {
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = colorPalette.background0,
+        topBar = {
+            if (isSearching) {
+                Header(
+                    scrollBehavior = scrollBehavior,
+                    titleContent = {
+                        TextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            textStyle = typography.l.medium.align(TextAlign.Start).color(colorPalette.text),
+                            singleLine = true,
+                            maxLines = 1,
+                            //cursorBrush = SolidColor(colorPalette.text),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                ) {
+                    if (searchQuery.isNotEmpty()) {
+                        SecondaryTextButton(
+                            text = "Clear",
+                            onClick = { searchQuery = "" }
+                        )
+                    }
+                    HeaderIconButton(
+                        icon = R.drawable.close,
+                        color = colorPalette.text,
+                        onClick = {
+                            isSearching = false
+                            searchQuery = ""
+                        }
+                    )
+                }
+            } else {
                 Header(
                     title = "Songs",
-                    lazyListState = lazyListState,
-                    topInset = topInset,
+                    scrollBehavior = scrollBehavior,
                     bottomContent = {
                         SongsSourceSelector(
                             isLocalSelected = false,
@@ -121,104 +170,138 @@ fun HomeSongs(
                         )
                     }
                 ) {
-                        HeaderIconButton(
-                            icon = R.drawable.trending,
-                            color = if (sortBy == SongSortBy.PlayTime) colorPalette.text else colorPalette.textDisabled,
-                            onClick = { sortBy = SongSortBy.PlayTime }
-                        )
-
-                        HeaderIconButton(
-                            icon = R.drawable.text,
-                            color = if (sortBy == SongSortBy.Title) colorPalette.text else colorPalette.textDisabled,
-                            onClick = { sortBy = SongSortBy.Title }
-                        )
-
-                        HeaderIconButton(
-                            icon = R.drawable.time,
-                            color = if (sortBy == SongSortBy.DateAdded) colorPalette.text else colorPalette.textDisabled,
-                            onClick = { sortBy = SongSortBy.DateAdded }
-                        )
-
-                        Spacer(
-                            modifier = Modifier
-                                .width(2.dp)
-                        )
-
-                        HeaderIconButton(
-                            icon = R.drawable.arrow_up,
-                            color = colorPalette.text,
-                            onClick = { sortOrder = !sortOrder },
-                            modifier = Modifier
-                                .graphicsLayer { rotationZ = sortOrderIconRotation }
-                        )
+                    HeaderIconButton(
+                        icon = R.drawable.search,
+                        color = colorPalette.text,
+                        onClick = { isSearching = true }
+                    )
                 }
             }
+        }
+    ) { innerPadding ->
+        val mergedPadding = rememberMergedPadding(innerPadding)
 
-            if (items.isEmpty()) {
-                item(key = "empty") {
-                    BasicText(
-                        text = "No songs yet. Search for music to start your library.",
-                        style = typography.xs.secondary.center,
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = lazyListState,
+                contentPadding = mergedPadding,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                item(key = "songs-section") {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 40.dp)
+                            .padding(horizontal = 16.dp)
+                    ) {
+                        SectionHeader(
+                            title = if (isSearching) "Search results" else "Your songs",
+                            subtitle = if (filteredItems.isEmpty()) "No tracks found" else "${filteredItems.size} tracks",
+                            horizontalPadding = false,
+                            isHasStartSpacing = false,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        if (!isSearching) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                HeaderIconButton(
+                                    icon = R.drawable.trending,
+                                    color = if (sortBy == SongSortBy.PlayTime) colorPalette.text else colorPalette.textDisabled,
+                                    onClick = { sortBy = SongSortBy.PlayTime }
+                                )
+
+                                HeaderIconButton(
+                                    icon = R.drawable.text,
+                                    color = if (sortBy == SongSortBy.Title) colorPalette.text else colorPalette.textDisabled,
+                                    onClick = { sortBy = SongSortBy.Title }
+                                )
+
+                                HeaderIconButton(
+                                    icon = R.drawable.time,
+                                    color = if (sortBy == SongSortBy.DateAdded) colorPalette.text else colorPalette.textDisabled,
+                                    onClick = { sortBy = SongSortBy.DateAdded }
+                                )
+
+                                HeaderIconButton(
+                                    icon = R.drawable.arrow_up,
+                                    color = colorPalette.text,
+                                    onClick = { sortOrder = !sortOrder },
+                                    modifier = Modifier.graphicsLayer { rotationZ = sortOrderIconRotation }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (filteredItems.isEmpty()) {
+                    item(key = "empty") {
+                        BasicText(
+                            text = if (isSearching) "No matching songs found." else "No songs yet. Search for music to start your library.",
+                            style = typography.xs.secondary.center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 40.dp)
+                        )
+                    }
+                }
+
+                itemsIndexed(
+                    items = filteredItems,
+                    key = { index, song -> "${song.id}_$index" },
+                    contentType = { _, _ -> "song" }
+                ) { index, song ->
+                    SongItem(
+                        song = song,
+                        thumbnailSizePx = thumbnailSizePx,
+                        thumbnailSizeDp = thumbnailSizeDp,
+                        onThumbnailContent = if (sortBy == SongSortBy.PlayTime && !isSearching) ({
+                            BasicText(
+                                text = song.formattedTotalPlayTime,
+                                style = typography.xxs.semiBold.center.color(colorPalette.onOverlay),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        brush = Brush.verticalGradient(
+                                            colors = listOf(Color.Transparent, colorPalette.overlay)
+                                        ),
+                                        shape = thumbnailShape
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .align(Alignment.BottomCenter)
+                            )
+                        }) else null,
+                        modifier = Modifier
+                            .animatedCombinedClickable(
+                                onLongClick = {
+                                    menuState.display {
+                                        InHistoryMediaItemMenu(
+                                            song = song,
+                                            onDismiss = menuState::hide
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    binder?.stopRadio()
+                                    binder?.player?.forcePlayAtIndex(
+                                        filteredItems.map(Song::asMediaItem).withPlayingFrom("songs", null),
+                                        index
+                                    )
+                                }
+                            )
+                            .animateItem()
                     )
                 }
             }
 
-            itemsIndexed(
-                items = items,
-                key = { _, song -> song.id }
-            ) { index, song ->
-                SongItem(
-                    song = song,
-                    thumbnailSizePx = thumbnailSizePx,
-                    thumbnailSizeDp = thumbnailSizeDp,
-                    onThumbnailContent = if (sortBy == SongSortBy.PlayTime) ({
-                        BasicText(
-                            text = song.formattedTotalPlayTime,
-                            style = typography.xxs.semiBold.center.color(colorPalette.onOverlay),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(Color.Transparent, colorPalette.overlay)
-                                    ),
-                                    shape = thumbnailShape
-                                )
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                .align(Alignment.BottomCenter)
-                        )
-                    }) else null,
-                    modifier = Modifier
-                        .combinedClickable(
-                            onLongClick = {
-                                menuState.display {
-                                    InHistoryMediaItemMenu(
-                                        song = song,
-                                        onDismiss = menuState::hide
-                                    )
-                                }
-                            },
-                            onClick = {
-                                binder?.stopRadio()
-                                binder?.player?.forcePlayAtIndex(
-                                    items.map(Song::asMediaItem),
-                                    index
-                                )
-                            }
-                        )
-                        .animateItemPlacement()
-                )
-            }
+            FloatingActionsContainerWithScrollToTop(
+                lazyListState = lazyListState
+            )
         }
-
-        FloatingActionsContainerWithScrollToTop(
-            lazyListState = lazyListState,
-            iconId = R.drawable.search,
-            onClick = onSearchClick
-        )
     }
 }

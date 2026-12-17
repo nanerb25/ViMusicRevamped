@@ -21,7 +21,7 @@ class SynchronizedLyrics(val rawText: String, private val positionProvider: () -
                 if (item.timestamp > pos) break
                 index = i
             }
-            return if (index == -1) 0 else index
+            return index
         }
 
     fun update(): Boolean {
@@ -38,14 +38,28 @@ class SynchronizedLyrics(val rawText: String, private val positionProvider: () -
         private fun parse(raw: String): List<Sentence> {
             val result = mutableListOf<Sentence>()
             for (line in raw.trim().lines()) {
-                try {
-                    val timestampEnd = line.indexOf(']')
-                    if (timestampEnd in 1..11) {
-                        val timeStr = line.substring(1, timestampEnd)
-                        val position = parseTimestamp(timeStr) ?: continue
-                        val rawText = line.substring(timestampEnd + 1).trim()
+                val trimmed = line.trim()
+                if (trimmed.startsWith("[ti:") ||
+                    trimmed.startsWith("[ar:") ||
+                    trimmed.startsWith("[al:") ||
+                    trimmed.startsWith("[by:") ||
+                    trimmed.startsWith("[offset:") ||
+                    trimmed.startsWith("[re:") ||
+                    trimmed.startsWith("[ve:") ||
+                    trimmed.startsWith("[length:") ||
+                    trimmed.startsWith("[hash:")
+                ) {
+                    continue
+                }
 
-                        val wordRegex = Regex("<(\\d{2}:)?(\\d{2}\\.\\d{2,3})>([^<]+)")
+                try {
+                    val timestampEnd = trimmed.indexOf(']')
+                    if (timestampEnd in 1..11) {
+                        val timeStr = trimmed.substring(1, timestampEnd)
+                        val position = parseTimestamp(timeStr) ?: continue
+                        val rawText = trimmed.substring(timestampEnd + 1).trim()
+
+                        val wordRegex = Regex("<(\\d{2}:)?(\\d{2}[.:,]\\d{2,3})>([^<]+)")
                         val words = mutableListOf<Word>()
                         var matchResult = wordRegex.find(rawText)
                         while (matchResult != null) {
@@ -55,10 +69,8 @@ class SynchronizedLyrics(val rawText: String, private val positionProvider: () -
                             matchResult = matchResult.next()
                         }
 
-                        val cleanText = rawText.replace(Regex("<[0-9:.]+>"), "").trim()
-                        if (cleanText.isNotEmpty()) {
-                            result.add(Sentence(position, cleanText, words))
-                        }
+                        val cleanText = rawText.replace(Regex("<[0-9:.,]+>"), "").trim()
+                        result.add(Sentence(position, cleanText, words))
                     }
                 } catch (_: Throwable) {
                 }
@@ -67,25 +79,26 @@ class SynchronizedLyrics(val rawText: String, private val positionProvider: () -
         }
 
         private fun parseTimestamp(timeStr: String): Long? {
-            val parts = timeStr.split(':', '.')
+            val parts = timeStr.split(':', '.', ',')
             return when (parts.size) {
                 3 -> {
-                    val min = parts[0].toLongOrNull() ?: 0L
-                    val sec = parts[1].toLongOrNull() ?: 0L
+                    val min = parts[0].toLongOrNull() ?: return null
+                    val sec = parts[1].toLongOrNull() ?: return null
                     val msStr = parts[2]
                     val ms = when (msStr.length) {
-                        1 -> (msStr.toLongOrNull() ?: 0L) * 100L
-                        2 -> (msStr.toLongOrNull() ?: 0L) * 10L
-                        3 -> msStr.toLongOrNull() ?: 0L
-                        else -> 0L
+                        1 -> (msStr.toLongOrNull() ?: return null) * 100L
+                        2 -> (msStr.toLongOrNull() ?: return null) * 10L
+                        3 -> msStr.toLongOrNull() ?: return null
+                        else -> (msStr.take(3).toLongOrNull() ?: return null)
                     }
                     min * 60000L + sec * 1000L + ms
                 }
                 2 -> {
-                    val min = parts[0].toLongOrNull() ?: 0L
-                    val sec = parts[1].toLongOrNull() ?: 0L
+                    val min = parts[0].toLongOrNull() ?: return null
+                    val sec = parts[1].toLongOrNull() ?: return null
                     min * 60000L + sec * 1000L
                 }
+                1 -> parts[0].toLongOrNull()
                 else -> null
             }
         }

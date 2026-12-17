@@ -2,21 +2,28 @@ package it.vfsfitvnm.innertube.utils
 
 import it.vfsfitvnm.innertube.Innertube
 import it.vfsfitvnm.innertube.models.MusicTwoRowItemRenderer
+import it.vfsfitvnm.innertube.models.NavigationEndpoint
+import it.vfsfitvnm.innertube.models.Runs
 import it.vfsfitvnm.innertube.models.highestQuality
 
 fun Innertube.AlbumItem.Companion.from(renderer: MusicTwoRowItemRenderer): Innertube.AlbumItem? {
+    val subtitleRuns = renderer.subtitle?.runs.orEmpty()
+    val authorRuns = subtitleRuns.filter { it.navigationEndpoint?.browseEndpoint != null }
+    val yearRun = subtitleRuns.lastOrNull()?.text?.trim()?.takeIf { it.length == 4 && it.toIntOrNull() != null }
+
+    val browseEndpoint = renderer.title?.runs?.firstOrNull()?.navigationEndpoint?.browseEndpoint
+        ?: renderer.navigationEndpoint?.browseEndpoint
+
     return Innertube.AlbumItem(
-        info = renderer
-            .title
-            ?.runs
-            ?.firstOrNull()
-            ?.let(Innertube::Info),
-        authors = null,
-        year = renderer
-            .subtitle
-            ?.runs
-            ?.lastOrNull()
-            ?.text,
+        info = Innertube.Info(
+            name = renderer.title?.runs?.firstOrNull()?.text,
+            endpoint = browseEndpoint
+        ),
+        authors = authorRuns
+            .map<Runs.Run, Innertube.Info<NavigationEndpoint.Endpoint.Browse>>(Innertube::Info)
+            .distinctBy { it.name?.lowercase() }
+            .takeIf { it.isNotEmpty() },
+        year = yearRun,
         thumbnail = renderer
             .thumbnailRenderer
             ?.musicThumbnailRenderer
@@ -27,12 +34,14 @@ fun Innertube.AlbumItem.Companion.from(renderer: MusicTwoRowItemRenderer): Inner
 }
 
 fun Innertube.ArtistItem.Companion.from(renderer: MusicTwoRowItemRenderer): Innertube.ArtistItem? {
+    val browseEndpoint = renderer.title?.runs?.firstOrNull()?.navigationEndpoint?.browseEndpoint
+        ?: renderer.navigationEndpoint?.browseEndpoint
+
     return Innertube.ArtistItem(
-        info = renderer
-            .title
-            ?.runs
-            ?.firstOrNull()
-            ?.let(Innertube::Info),
+        info = Innertube.Info(
+            name = renderer.title?.runs?.firstOrNull()?.text,
+            endpoint = browseEndpoint
+        ),
         subscribersCountText = renderer
             .subtitle
             ?.runs
@@ -48,25 +57,32 @@ fun Innertube.ArtistItem.Companion.from(renderer: MusicTwoRowItemRenderer): Inne
 }
 
 fun Innertube.PlaylistItem.Companion.from(renderer: MusicTwoRowItemRenderer): Innertube.PlaylistItem? {
+    val subtitleRuns = renderer.subtitle?.runs.orEmpty()
+    val channelRun = subtitleRuns.firstOrNull { run ->
+        val text = run.text?.trim()
+        !text.isNullOrEmpty() &&
+                text != "•" &&
+                text != "·" &&
+                !text.equals("Playlist", ignoreCase = true) &&
+                !text.equals("Mix", ignoreCase = true) &&
+                !text.contains("songs", ignoreCase = true) &&
+                !text.contains("tracks", ignoreCase = true)
+    } ?: subtitleRuns.getOrNull(2) ?: subtitleRuns.firstOrNull()
+
+    val songCount = subtitleRuns.firstNotNullOfOrNull { run ->
+        run.text?.split(' ')?.firstOrNull()?.toIntOrNull()
+    }
+
+    val browseEndpoint = renderer.title?.runs?.firstOrNull()?.navigationEndpoint?.browseEndpoint
+        ?: renderer.navigationEndpoint?.browseEndpoint
+
     return Innertube.PlaylistItem(
-        info = renderer
-            .title
-            ?.runs
-            ?.firstOrNull()
-            ?.let(Innertube::Info),
-        channel = renderer
-            .subtitle
-            ?.runs
-            ?.getOrNull(2)
-            ?.let(Innertube::Info),
-        songCount = renderer
-            .subtitle
-            ?.runs
-            ?.getOrNull(4)
-            ?.text
-            ?.split(' ')
-            ?.firstOrNull()
-            ?.toIntOrNull(),
+        info = Innertube.Info(
+            name = renderer.title?.runs?.firstOrNull()?.text,
+            endpoint = browseEndpoint
+        ),
+        channel = channelRun?.let(Innertube::Info),
+        songCount = songCount,
         thumbnail = renderer
             .thumbnailRenderer
             ?.musicThumbnailRenderer

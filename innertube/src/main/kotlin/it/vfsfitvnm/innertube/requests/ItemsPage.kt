@@ -139,3 +139,47 @@ private fun <T : Innertube.Item> itemsPageFromMusicShelRendererOrGridRenderer(
         )
     } else null
 }
+suspend fun <T : Innertube.Item> Innertube.itemsPageAll(
+    browseId: String,
+    params: String? = null,
+    maxPages: Int = 50,
+    fromMusicResponsiveListItemRenderer: (MusicResponsiveListItemRenderer) -> T? = { null },
+    fromMusicTwoRowItemRenderer: (MusicTwoRowItemRenderer) -> T? = { null },
+): Result<Innertube.ItemsPage<T>>? = runCatchingNonCancellable {
+    val firstPage = itemsPage(
+        browseId = browseId,
+        params = params,
+        fromMusicResponsiveListItemRenderer = fromMusicResponsiveListItemRenderer,
+        fromMusicTwoRowItemRenderer = fromMusicTwoRowItemRenderer
+    )?.getOrNull() ?: return@runCatchingNonCancellable Innertube.ItemsPage<T>(emptyList(), null)
+
+    val collected = LinkedHashMap<String, T>()
+    firstPage.items.orEmpty().forEach { item ->
+        val key = item.key.ifBlank { collected.size.toString() }
+        collected.putIfAbsent(key, item)
+    }
+
+    var continuation = firstPage.continuation
+    val seen = HashSet<String>()
+    var pages = 0
+
+    while (!continuation.isNullOrBlank() && continuation !in seen && pages < maxPages) {
+        seen.add(continuation)
+        val next = itemsPageContinuation(
+            continuation = continuation,
+            fromMusicResponsiveListItemRenderer = fromMusicResponsiveListItemRenderer,
+            fromMusicTwoRowItemRenderer = fromMusicTwoRowItemRenderer
+        )?.getOrNull() ?: break
+        next.items.orEmpty().forEach { item ->
+            val key = item.key.ifBlank { collected.size.toString() }
+            collected.putIfAbsent(key, item)
+        }
+        continuation = next.continuation
+        pages++
+    }
+
+    Innertube.ItemsPage(
+        items = collected.values.toList(),
+        continuation = continuation
+    )
+}

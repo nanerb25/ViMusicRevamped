@@ -3,27 +3,43 @@ package it.vfsfitvnm.innertube
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.BrowserUserAgent
+import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.compression.ContentEncoding
 import io.ktor.client.plugins.compression.brotli
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.HttpSendPipeline
 import io.ktor.client.request.header
+import io.ktor.client.request.headers
+import io.ktor.client.request.host
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
+import it.vfsfitvnm.innertube.models.MusicNavigationButtonRenderer
 import it.vfsfitvnm.innertube.models.NavigationEndpoint
 import it.vfsfitvnm.innertube.models.Runs
 import it.vfsfitvnm.innertube.models.Thumbnail
-import java.util.logging.Logger
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import java.util.logging.Logger
 
 object Innertube {
     val logger: Logger = Logger.getLogger("Innertube")
 
     private const val API_KEY = "AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30"
-    private const val ORIGIN = "https://music.youtube.com"
+
+    private val OriginInterceptor = createClientPlugin("OriginInterceptor") {
+        client.sendPipeline.intercept(HttpSendPipeline.State) {
+            context.headers {
+                val host = if (context.host == "youtubei.googleapis.com") "www.youtube.com" else context.host
+                val origin = "${context.url.protocol.name}://$host"
+                if (!contains("host")) set("host", host)
+                if (!contains("x-origin")) set("x-origin", origin)
+                if (!contains("origin")) set("origin", origin)
+            }
+        }
+    }
 
     val client = HttpClient(OkHttp) {
         BrowserUserAgent()
@@ -40,8 +56,12 @@ object Innertube {
         }
 
         install(ContentEncoding) {
-            brotli()
+            brotli(1.0f)
+            gzip(0.9f)
+            deflate(0.8f)
         }
+
+        install(OriginInterceptor)
 
         defaultRequest {
             url(scheme = "https", host = "music.youtube.com") {
@@ -57,6 +77,7 @@ object Innertube {
 
     internal const val BROWSE = "/youtubei/v1/browse"
     internal const val NEXT = "/youtubei/v1/next"
+    internal const val YOUTUBE_NEXT = "https://www.youtube.com/youtubei/v1/next"
     internal const val PLAYER = "/youtubei/v1/player"
     internal const val YOUTUBE_PLAYER = "https://www.youtube.com/youtubei/v1/player"
     internal const val QUEUE = "/youtubei/v1/music/get_queue"
@@ -64,11 +85,11 @@ object Innertube {
     internal const val SEARCH_SUGGESTIONS = "/youtubei/v1/music/get_search_suggestions"
 
     internal const val MUSIC_RESPONSIVE_LIST_ITEM_RENDERER_MASK =
-        "musicResponsiveListItemRenderer(flexColumns,fixedColumns,thumbnail,navigationEndpoint)"
+        "musicResponsiveListItemRenderer(flexColumns,fixedColumns,thumbnail,navigationEndpoint,badges)"
     internal const val MUSIC_TWO_ROW_ITEM_RENDERER_MASK =
         "musicTwoRowItemRenderer(thumbnailRenderer,title,subtitle,navigationEndpoint)"
     const val PLAYLIST_PANEL_VIDEO_RENDERER_MASK =
-        "playlistPanelVideoRenderer(title,navigationEndpoint,longBylineText,shortBylineText,thumbnail,lengthText)"
+        "playlistPanelVideoRenderer(title,navigationEndpoint,longBylineText,shortBylineText,thumbnail,lengthText,badges)"
 
     internal fun HttpRequestBuilder.mask(value: String = "*") =
         header("X-Goog-FieldMask", value)
@@ -80,18 +101,18 @@ object Innertube {
         @Suppress("UNCHECKED_CAST")
         constructor(run: Runs.Run) : this(
             name = run.text,
-            endpoint = run.navigationEndpoint?.endpoint as T?
+            endpoint = run.navigationEndpoint?.endpoint as? T
         )
     }
 
     @JvmInline
     value class SearchFilter(val value: String) {
         companion object {
-            val Song = SearchFilter("EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D")
-            val Video = SearchFilter("EgWKAQIQAWoKEAkQChAFEAMQBA%3D%3D")
-            val Album = SearchFilter("EgWKAQIYAWoKEAkQChAFEAMQBA%3D%3D")
-            val Artist = SearchFilter("EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D")
-            val CommunityPlaylist = SearchFilter("EgeKAQQoAEABagoQAxAEEAoQCRAF")
+            val Song = SearchFilter("EgWKAQIIAWoOEAMQBBAJEAoQBRAQEBU%3D")
+            val Video = SearchFilter("EgWKAQIQAWoOEAMQBBAJEAoQBRAQEBU%3D")
+            val Album = SearchFilter("EgWKAQIYAWoOEAMQBBAJEAoQBRAQEBU%3D")
+            val Artist = SearchFilter("EgWKAQIgAWoOEAMQBBAJEAoQBRAQEBU%3D")
+            val CommunityPlaylist = SearchFilter("EgeKAQQoAEABag4QAxAEEAkQChAFEBAQFQ%3D%3D")
             val FeaturedPlaylist = SearchFilter("EgeKAQQoADgBagwQDhAKEAMQBRAJEAQ%3D")
         }
     }
@@ -106,9 +127,10 @@ object Innertube {
         val authors: List<Info<NavigationEndpoint.Endpoint.Browse>>?,
         val album: Info<NavigationEndpoint.Endpoint.Browse>?,
         val durationText: String?,
+        val explicit: Boolean,
         override val thumbnail: Thumbnail?
     ) : Item() {
-        override val key get() = info!!.endpoint!!.videoId!!
+        override val key get() = info?.endpoint?.videoId.orEmpty()
 
         companion object
     }
@@ -118,9 +140,10 @@ object Innertube {
         val authors: List<Info<NavigationEndpoint.Endpoint.Browse>>?,
         val viewsText: String?,
         val durationText: String?,
+        val explicit: Boolean,
         override val thumbnail: Thumbnail?
     ) : Item() {
-        override val key get() = info!!.endpoint!!.videoId!!
+        override val key get() = info?.endpoint?.videoId.orEmpty()
 
         val isOfficialMusicVideo: Boolean
             get() = info
@@ -138,7 +161,7 @@ object Innertube {
         val year: String?,
         override val thumbnail: Thumbnail?
     ) : Item() {
-        override val key get() = info!!.endpoint!!.browseId!!
+        override val key get() = info?.endpoint?.browseId.orEmpty()
 
         companion object
     }
@@ -148,7 +171,7 @@ object Innertube {
         val subscribersCountText: String?,
         override val thumbnail: Thumbnail?
     ) : Item() {
-        override val key get() = info!!.endpoint!!.browseId!!
+        override val key get() = info?.endpoint?.browseId.orEmpty()
 
         companion object
     }
@@ -159,13 +182,14 @@ object Innertube {
         val songCount: Int?,
         override val thumbnail: Thumbnail?
     ) : Item() {
-        override val key get() = info!!.endpoint!!.browseId!!
+        override val key get() = info?.endpoint?.browseId.orEmpty()
 
         companion object
     }
 
     data class ArtistPage(
         val name: String?,
+        val subscribersCountText: String? = null,
         val description: String?,
         val thumbnail: Thumbnail?,
         val shuffleEndpoint: NavigationEndpoint.Endpoint.Watch?,
@@ -206,8 +230,77 @@ object Innertube {
         val artists: List<ArtistItem>? = null,
     )
 
+    data class DiscoverPage(
+        val newReleaseAlbums: List<AlbumItem>,
+        val moods: List<Mood.Item>,
+        val trending: Trending
+    ) {
+        data class Trending(
+            val songs: List<SongItem>,
+            val endpoint: NavigationEndpoint.Endpoint.Browse?
+        )
+    }
+
+    data class Mood(
+        val title: String,
+        val items: List<Item>
+    ) {
+        data class Item(
+            val title: String,
+            val stripeColor: Long,
+            val endpoint: NavigationEndpoint.Endpoint.Browse
+        ) : Innertube.Item() {
+            override val thumbnail get() = null
+            override val key
+                get() = "${endpoint.browseId.orEmpty()}${endpoint.params?.let { "/$it" }.orEmpty()}"
+
+            companion object
+        }
+    }
+
+    fun MusicNavigationButtonRenderer.toMood(): Mood.Item? {
+        return Mood.Item(
+            title = buttonText.runs.firstOrNull()?.text ?: return null,
+            stripeColor = solid?.leftStripeColor ?: return null,
+            endpoint = clickCommand.browseEndpoint ?: return null
+        )
+    }
+
     data class ItemsPage<T : Item>(
         val items: List<T>?,
+        val continuation: String?
+    )
+
+    data class Comment(
+        val id: String,
+        val authorName: String,
+        val authorThumbnailUrl: String?,
+        val authorChannelId: String?,
+        val isAuthorVerified: Boolean,
+        val isAuthorCreator: Boolean,
+        val isPinned: Boolean,
+        val publishedTimeText: String?,
+        val content: String,
+        val likeCountText: String?,
+        val replyCountText: String?,
+        val repliesContinuation: String?
+    )
+
+    data class CommentSortOption(
+        val title: String,
+        val continuation: String,
+        val selected: Boolean
+    )
+
+    data class CommentsSummary(
+        val isEnabled: Boolean,
+        val commentCountText: String?,
+        val continuation: String?,
+        val sortOptions: List<CommentSortOption>
+    )
+
+    data class CommentsPage(
+        val comments: List<Comment>,
         val continuation: String?
     )
 }

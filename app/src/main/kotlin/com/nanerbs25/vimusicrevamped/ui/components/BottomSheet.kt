@@ -7,8 +7,8 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.DraggableState
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -40,12 +40,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import com.nanerbs25.vimusicrevamped.ui.components.themed.animatedClickable
 
 @Composable
 fun BottomSheet(
     state: BottomSheetState,
     modifier: Modifier = Modifier,
     onDismiss: (() -> Unit)? = null,
+    collapsedClickable: Boolean = true,
     collapsedContent: @Composable BoxScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -82,8 +84,22 @@ fun BottomSheet(
             BackHandler(onBack = state::collapseSoft)
         }
 
-        if (!state.dismissed) {
-            content()
+        // The expanded player surface must not sit underneath the floating collapsed
+        // player. Keep it out of composition at the collapsed anchor, then fade it in
+        // as the sheet is dragged or animated toward the expanded state.
+        if (!state.dismissed && state.progress > 0.001f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures(onTap = { })
+                    }
+                    .graphicsLayer {
+                        alpha = state.progress.coerceIn(0f, 1f)
+                    }
+            ) {
+                content()
+            }
         }
 
         if (!state.expanded && (onDismiss == null || !state.dismissed)) {
@@ -92,7 +108,13 @@ fun BottomSheet(
                     .graphicsLayer {
                         alpha = 1f - (state.progress * 16).coerceAtMost(1f)
                     }
-                    .clickable(onClick = state::expandSoft)
+                    .then(
+                        if (collapsedClickable) {
+                            Modifier.animatedClickable(onClick = state::expandSoft)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .fillMaxWidth()
                     .height(state.collapsedBound),
                 content = collapsedContent
@@ -135,7 +157,10 @@ class BottomSheetState(
     val expanding by derivedStateOf { animatable.targetValue == expandedBound }
 
     val progress by derivedStateOf {
-        1f - (animatable.upperBound!! - animatable.value) / (animatable.upperBound!! - collapsedBound)
+        val upper = animatable.upperBound ?: return@derivedStateOf 0f
+        val total = upper - collapsedBound
+        if (total <= 0.dp) 0f
+        else (1f - (upper - animatable.value) / total).coerceIn(0f, 1f)
     }
 
     fun collapse(animationSpec: AnimationSpec<Dp>) {
@@ -200,8 +225,8 @@ class BottomSheetState(
             }
         } else {
             val l0 = dismissedBound
-            val l1 = (collapsedBound - dismissedBound) / 2
-            val l2 = (expandedBound - collapsedBound) / 2
+            val l1 = dismissedBound + (collapsedBound - dismissedBound) / 2
+            val l2 = collapsedBound + (expandedBound - collapsedBound) / 2
             val l3 = expandedBound
 
             when (value) {
@@ -229,7 +254,7 @@ class BottomSheetState(
                     isTopReached = false
                 }
 
-                return if (isTopReached && available.y < 0 && source == NestedScrollSource.Drag) {
+                return if (isTopReached && available.y < 0 && source == NestedScrollSource.UserInput) {
                     dispatchRawDelta(available.y)
                     available
                 } else {
@@ -246,7 +271,7 @@ class BottomSheetState(
                     isTopReached = consumed.y == 0f && available.y > 0
                 }
 
-                return if (isTopReached && source == NestedScrollSource.Drag) {
+                return if (isTopReached && source == NestedScrollSource.UserInput) {
                     dispatchRawDelta(available.y)
                     available
                 } else {

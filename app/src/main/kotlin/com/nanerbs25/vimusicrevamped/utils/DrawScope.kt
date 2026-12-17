@@ -17,6 +17,7 @@ fun DrawScope.drawCircle(
     center.x,
     center.y,
     radius,
+    @Suppress("DEPRECATION", "DEPRECATION_ERROR")
     Paint().also {
         it.color = color
         it.alpha = alpha

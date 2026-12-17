@@ -3,11 +3,11 @@ package com.nanerbs25.vimusicrevamped.ui.components.themed
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.with
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,7 +47,13 @@ import it.vfsfitvnm.innertube.models.NavigationEndpoint
 import com.nanerbs25.vimusicrevamped.Database
 import com.nanerbs25.vimusicrevamped.LocalPlayerServiceBinder
 import com.nanerbs25.vimusicrevamped.R
+import com.nanerbs25.vimusicrevamped.enums.AudioQuality
 import com.nanerbs25.vimusicrevamped.enums.PlaylistSortBy
+import com.nanerbs25.vimusicrevamped.utils.audioQualityKey
+import com.nanerbs25.vimusicrevamped.utils.bold
+import com.nanerbs25.vimusicrevamped.utils.color
+import com.nanerbs25.vimusicrevamped.utils.rememberPreference
+import com.nanerbs25.vimusicrevamped.utils.secondary
 import com.nanerbs25.vimusicrevamped.enums.SortOrder
 import com.nanerbs25.vimusicrevamped.models.Info
 import com.nanerbs25.vimusicrevamped.models.Playlist
@@ -202,6 +208,7 @@ fun BaseMediaItemMenu(
     onRemoveFromPlaylist: (() -> Unit)? = null,
     onHideFromDatabase: (() -> Unit)? = null,
     onRemoveFromQuickPicks: (() -> Unit)? = null,
+    showAudioQuality: Boolean = false,
 ) {
     val context = LocalContext.current
 
@@ -243,9 +250,12 @@ fun BaseMediaItemMenu(
             context.startActivity(Intent.createChooser(sendIntent, null))
         },
         onRemoveFromQuickPicks = onRemoveFromQuickPicks,
+        showAudioQuality = showAudioQuality,
         modifier = modifier
     )
 }
+
+private enum class MediaItemSubView { Main, Playlists, AudioQuality }
 
 @ExperimentalAnimationApi
 @Composable
@@ -265,13 +275,14 @@ fun MediaItemMenu(
     onGoToAlbum: ((String) -> Unit)? = null,
     onGoToArtist: ((String) -> Unit)? = null,
     onRemoveFromQuickPicks: (() -> Unit)? = null,
+    showAudioQuality: Boolean = false,
     onShare: () -> Unit
 ) {
-    val (colorPalette) = LocalAppearance.current
+    val (colorPalette, typography) = LocalAppearance.current
     val density = LocalDensity.current
 
-    var isViewingPlaylists by remember {
-        mutableStateOf(false)
+    var activeSubView by remember {
+        mutableStateOf(MediaItemSubView.Main)
     }
 
     var height by remember {
@@ -310,87 +321,134 @@ fun MediaItemMenu(
     }
 
     AnimatedContent(
-        targetState = isViewingPlaylists,
+        targetState = activeSubView,
         transitionSpec = {
             val animationSpec = tween<IntOffset>(400)
             val slideDirection =
-                if (targetState) AnimatedContentScope.SlideDirection.Left else AnimatedContentScope.SlideDirection.Right
+                if (targetState != MediaItemSubView.Main) AnimatedContentTransitionScope.SlideDirection.Left else AnimatedContentTransitionScope.SlideDirection.Right
 
-            slideIntoContainer(slideDirection, animationSpec) with
+            slideIntoContainer(slideDirection, animationSpec) togetherWith
                     slideOutOfContainer(slideDirection, animationSpec)
         }
-    ) { currentIsViewingPlaylists ->
-        if (currentIsViewingPlaylists) {
-            val playlistPreviews by remember {
-                Database.playlistPreviews(PlaylistSortBy.DateAdded, SortOrder.Descending)
-            }.collectAsState(initial = emptyList(), context = Dispatchers.IO)
+    ) { currentSubView ->
+        when (currentSubView) {
+            MediaItemSubView.Playlists -> {
+                val playlistPreviews by remember {
+                    Database.playlistPreviews(PlaylistSortBy.DateAdded, SortOrder.Descending)
+                }.collectAsState(initial = emptyList(), context = Dispatchers.IO)
 
-            var isCreatingNewPlaylist by rememberSaveable {
-                mutableStateOf(false)
-            }
-
-            if (isCreatingNewPlaylist && onAddToPlaylist != null) {
-                TextFieldDialog(
-                    hintText = "Enter the playlist name",
-                    onDismiss = { isCreatingNewPlaylist = false },
-                    onDone = { text ->
-                        onDismiss()
-                        onAddToPlaylist(Playlist(name = text), 0)
-                    }
-                )
-            }
-
-            BackHandler {
-                isViewingPlaylists = false
-            }
-
-            Menu(
-                modifier = modifier
-                    .requiredHeight(height)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .fillMaxWidth()
-                ) {
-                    IconButton(
-                        onClick = { isViewingPlaylists = false },
-                        icon = R.drawable.chevron_back,
-                        color = colorPalette.textSecondary,
-                        modifier = Modifier
-                            .padding(all = 4.dp)
-                            .size(20.dp)
-                    )
-
-                    if (onAddToPlaylist != null) {
-                        SecondaryTextButton(
-                            text = "New playlist",
-                            onClick = { isCreatingNewPlaylist = true },
-                            alternative = true
-                        )
-                    }
+                var isCreatingNewPlaylist by rememberSaveable {
+                    mutableStateOf(false)
                 }
 
-                onAddToPlaylist?.let { onAddToPlaylist ->
-                    playlistPreviews.forEach { playlistPreview ->
+                if (isCreatingNewPlaylist && onAddToPlaylist != null) {
+                    TextFieldDialog(
+                        hintText = "Enter the playlist name",
+                        onDismiss = { isCreatingNewPlaylist = false },
+                        onDone = { text ->
+                            onDismiss()
+                            onAddToPlaylist(Playlist(name = text), 0)
+                        }
+                    )
+                }
+
+                BackHandler {
+                    activeSubView = MediaItemSubView.Main
+                }
+
+                Menu(
+                    modifier = modifier
+                        .requiredHeight(height)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .fillMaxWidth()
+                    ) {
+                        IconButton(
+                            onClick = { activeSubView = MediaItemSubView.Main },
+                            icon = R.drawable.chevron_back,
+                            color = colorPalette.textSecondary,
+                            modifier = Modifier
+                                .padding(all = 4.dp)
+                                .size(20.dp)
+                        )
+
+                        if (onAddToPlaylist != null) {
+                            SecondaryTextButton(
+                                text = "New playlist",
+                                onClick = { isCreatingNewPlaylist = true },
+                                alternative = true
+                            )
+                        }
+                    }
+
+                    onAddToPlaylist?.let { onAddToPlaylist ->
+                        playlistPreviews.forEach { playlistPreview ->
+                            MenuEntry(
+                                icon = R.drawable.playlist,
+                                text = playlistPreview.playlist.name,
+                                secondaryText = "${playlistPreview.songCount} songs",
+                                onClick = {
+                                    onDismiss()
+                                    onAddToPlaylist(playlistPreview.playlist, playlistPreview.songCount)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            MediaItemSubView.AudioQuality -> {
+                BackHandler {
+                    activeSubView = MediaItemSubView.Main
+                }
+
+                var audioQuality by rememberPreference(audioQualityKey, AudioQuality.Auto)
+
+                Menu(
+                    modifier = modifier
+                        .requiredHeight(height)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.Start,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .fillMaxWidth()
+                    ) {
+                        IconButton(
+                            onClick = { activeSubView = MediaItemSubView.Main },
+                            icon = R.drawable.chevron_back,
+                            color = colorPalette.textSecondary,
+                            modifier = Modifier
+                                .padding(all = 4.dp)
+                                .size(20.dp)
+                        )
+                        BasicText(
+                            text = "Audio quality",
+                            style = typography.s.bold.color(colorPalette.text),
+                            modifier = Modifier.padding(start = 12.dp)
+                        )
+                    }
+
+                    AudioQuality.entries.forEach { quality ->
                         MenuEntry(
-                            icon = R.drawable.playlist,
-                            text = playlistPreview.playlist.name,
-                            secondaryText = "${playlistPreview.songCount} songs",
+                            icon = if (quality == audioQuality) R.drawable.checkmark else R.drawable.musical_notes,
+                            text = quality.label,
                             onClick = {
+                                audioQuality = quality
                                 onDismiss()
-                                onAddToPlaylist(playlistPreview.playlist, playlistPreview.songCount)
                             }
                         )
                     }
                 }
             }
-        } else {
-            Menu(
-                modifier = modifier
-                    .onPlaced { height = with(density) { it.size.height.toDp() } }
+            MediaItemSubView.Main -> {
+                Menu(
+                    modifier = modifier
+                        .onPlaced { height = with(density) { it.size.height.toDp() } }
             ) {
                 val thumbnailSizeDp = Dimensions.thumbnails.song
                 val thumbnailSizePx = thumbnailSizeDp.px
@@ -519,107 +577,14 @@ fun MediaItemMenu(
                         .collectAsState(initial = null)
 
                     if (isShowingSleepTimerDialog) {
-                        if (sleepTimerMillisLeft != null) {
-                            ConfirmationDialog(
-                                text = "Do you want to stop the sleep timer?",
-                                cancelText = "No",
-                                confirmText = "Stop",
-                                onDismiss = { isShowingSleepTimerDialog = false },
-                                onConfirm = {
-                                    binder?.cancelSleepTimer()
-                                    onDismiss()
-                                }
-                            )
-                        } else {
-                            DefaultDialog(
-                                onDismiss = { isShowingSleepTimerDialog = false }
-                            ) {
-                                var amount by remember {
-                                    mutableStateOf(1)
-                                }
-
-                                BasicText(
-                                    text = "Set sleep timer",
-                                    style = typography.s.semiBold,
-                                    modifier = Modifier
-                                        .padding(vertical = 8.dp, horizontal = 24.dp)
-                                )
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(
-                                        space = 16.dp,
-                                        alignment = Alignment.CenterHorizontally
-                                    ),
-                                    modifier = Modifier
-                                        .padding(vertical = 16.dp)
-                                ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier
-                                            .alpha(if (amount <= 1) 0.5f else 1f)
-                                            .clip(CircleShape)
-                                            .clickable(enabled = amount > 1) { amount-- }
-                                            .size(48.dp)
-                                            .background(colorPalette.background0)
-                                    ) {
-                                        BasicText(
-                                            text = "-",
-                                            style = typography.xs.semiBold
-                                        )
-                                    }
-
-                                    Box(contentAlignment = Alignment.Center) {
-                                        BasicText(
-                                            text = "88h 88m",
-                                            style = typography.s.semiBold,
-                                            modifier = Modifier
-                                                .alpha(0f)
-                                        )
-                                        BasicText(
-                                            text = "${amount / 6}h ${(amount % 6) * 10}m",
-                                            style = typography.s.semiBold
-                                        )
-                                    }
-
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier
-                                            .alpha(if (amount >= 60) 0.5f else 1f)
-                                            .clip(CircleShape)
-                                            .clickable(enabled = amount < 60) { amount++ }
-                                            .size(48.dp)
-                                            .background(colorPalette.background0)
-                                    ) {
-                                        BasicText(
-                                            text = "+",
-                                            style = typography.xs.semiBold
-                                        )
-                                    }
-                                }
-
-                                Row(
-                                    horizontalArrangement = Arrangement.SpaceEvenly,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                ) {
-                                    DialogTextButton(
-                                        text = "Cancel",
-                                        onClick = { isShowingSleepTimerDialog = false }
-                                    )
-
-                                    DialogTextButton(
-                                        text = "Set",
-                                        enabled = amount > 0,
-                                        primary = true,
-                                        onClick = {
-                                            binder?.startSleepTimer(amount * 10 * 60 * 1000L)
-                                            isShowingSleepTimerDialog = false
-                                        }
-                                    )
-                                }
+                        SleepTimerDialog(
+                            binder = binder,
+                            sleepTimerMillisLeft = sleepTimerMillisLeft,
+                            onDismiss = {
+                                isShowingSleepTimerDialog = false
+                                onDismiss()
                             }
-                        }
+                        )
                     }
 
                     MenuEntry(
@@ -648,7 +613,7 @@ fun MediaItemMenu(
                     MenuEntry(
                         icon = R.drawable.playlist,
                         text = "Add to playlist",
-                        onClick = { isViewingPlaylists = true },
+                        onClick = { activeSubView = MediaItemSubView.Playlists },
                         trailingContent = {
                             Image(
                                 painter = painterResource(R.drawable.chevron_forward),
@@ -659,6 +624,38 @@ fun MediaItemMenu(
                                 modifier = Modifier
                                     .size(16.dp)
                             )
+                        }
+                    )
+                }
+
+                if (showAudioQuality) {
+                    var audioQuality by rememberPreference(audioQualityKey, AudioQuality.Auto)
+                    MenuEntry(
+                        icon = R.drawable.musical_notes,
+                        text = "Audio quality",
+                        onClick = { activeSubView = MediaItemSubView.AudioQuality },
+                        trailingContent = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                BasicText(
+                                    text = when (audioQuality) {
+                                        AudioQuality.Auto -> "Auto"
+                                        AudioQuality.High -> "High"
+                                        AudioQuality.Low -> "Low"
+                                    },
+                                    style = typography.xs.secondary
+                                )
+                                Image(
+                                    painter = painterResource(R.drawable.chevron_forward),
+                                    contentDescription = null,
+                                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
+                                        colorPalette.textSecondary
+                                    ),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     )
                 }
@@ -732,4 +729,5 @@ fun MediaItemMenu(
             }
         }
     }
+}
 }

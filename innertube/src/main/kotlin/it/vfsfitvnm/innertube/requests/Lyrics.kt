@@ -21,13 +21,21 @@ suspend fun Innertube.lyrics(videoId: String): Result<String?>? = runCatchingNon
         mask("contents.singleColumnMusicWatchNextResultsRenderer.tabbedRenderer.watchNextTabbedResultsRenderer.tabs.tabRenderer(endpoint,title)")
     }.body<NextResponse>()
 
-    val browseId = nextResponse
+    val tabs = nextResponse
         .contents
         ?.singleColumnMusicWatchNextResultsRenderer
         ?.tabbedRenderer
         ?.watchNextTabbedResultsRenderer
         ?.tabs
-        ?.getOrNull(1)
+        .orEmpty()
+
+    val lyricsTab = tabs.firstOrNull { tab ->
+        val renderer = tab.tabRenderer
+        renderer?.title.equals("Lyrics", ignoreCase = true) ||
+            renderer?.endpoint?.browseEndpoint?.browseId?.startsWith("MPLY") == true
+    } ?: tabs.getOrNull(1)
+
+    val browseId = lyricsTab
         ?.tabRenderer
         ?.endpoint
         ?.browseEndpoint
@@ -45,8 +53,5 @@ suspend fun Innertube.lyrics(videoId: String): Result<String?>? = runCatchingNon
     response.contents
         ?.sectionListRenderer
         ?.contents
-        ?.firstOrNull()
-        ?.musicDescriptionShelfRenderer
-        ?.description
-        ?.text
+        ?.firstNotNullOfOrNull { it.musicDescriptionShelfRenderer?.description?.text }
 }

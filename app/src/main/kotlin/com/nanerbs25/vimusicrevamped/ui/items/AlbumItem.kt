@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -50,10 +51,15 @@ fun AlbumItem(
     modifier: Modifier = Modifier,
     alternative: Boolean = false
 ) {
+    val formattedAuthors = remember(album.authors) {
+        album.authors?.mapNotNull { it.name?.takeIf(String::isNotBlank) }
+            ?.distinctBy { it.lowercase() }
+            ?.joinToString(" • ")
+    }
     AlbumItem(
         thumbnailUrl = album.thumbnail?.url,
         title = album.info?.name,
-        authors = album.authors?.joinToString("") { it.name ?: "" },
+        authors = formattedAuthors,
         year = album.year,
         thumbnailSizePx = thumbnailSizePx,
         thumbnailSizeDp = thumbnailSizeDp,
@@ -73,8 +79,10 @@ fun AlbumItem(
     modifier: Modifier = Modifier,
     alternative: Boolean = false
 ) {
-    val typography = LocalAppearance.current.typography
-    val thumbnailShape = LocalAppearance.current.thumbnailShape
+    val appearance = LocalAppearance.current
+    val typography = appearance.typography
+    val colorPalette = appearance.colorPalette
+    val thumbnailShape = appearance.thumbnailShape
 
     ItemContainer(
         alternative = alternative,
@@ -98,20 +106,18 @@ fun AlbumItem(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            if (!alternative) {
-                authors?.let {
-                    BasicText(
-                        text = authors,
-                        style = typography.xs.semiBold.secondary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            authors?.takeIf { it.isNotBlank() }?.let { artist ->
+                BasicText(
+                    text = artist,
+                    style = if (alternative) typography.xxs.secondary else typography.xs.semiBold.secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
 
             BasicText(
                 text = year ?: "",
-                style = typography.xxs.semiBold.secondary,
+                style = if (alternative) typography.xxs.copy(color = colorPalette.textDisabled) else typography.xxs.semiBold.secondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier

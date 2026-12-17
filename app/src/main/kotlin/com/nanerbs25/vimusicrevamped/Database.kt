@@ -5,8 +5,10 @@ import android.content.Context
 import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE
 import android.os.Parcel
+import androidx.annotation.OptIn
 import androidx.core.database.getFloatOrNull
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
 import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Delete
@@ -55,10 +57,21 @@ import com.nanerbs25.vimusicrevamped.models.SongPlaylistMap
 import com.nanerbs25.vimusicrevamped.models.SortedSongPlaylistMap
 import kotlin.jvm.Throws
 import kotlinx.coroutines.flow.Flow
+import java.lang.reflect.Proxy
 
 @Dao
 interface Database {
-    companion object : Database by DatabaseInitializer.Instance.database
+    companion object : Database by (Proxy.newProxyInstance(
+        Database::class.java.classLoader,
+        arrayOf(Database::class.java)
+    ) { _, method, args ->
+        val target = DatabaseInitializer.Instance.database
+        if (args == null) {
+            method.invoke(target)
+        } else {
+            method.invoke(target, *args)
+        }
+    } as Database)
 
     @Transaction
     @Query("SELECT * FROM Song WHERE totalPlayTimeMs > 0 ORDER BY ROWID ASC")
@@ -118,8 +131,8 @@ interface Database {
     @Query("DELETE FROM QueuedMediaItem")
     fun clearQueue()
 
-    @Query("SELECT * FROM SearchQuery WHERE query LIKE :query ORDER BY id DESC")
-    fun queries(query: String): Flow<List<SearchQuery>>
+    @Query("SELECT * FROM SearchQuery WHERE query LIKE :searchQuery ORDER BY id DESC")
+    fun queries(searchQuery: String): Flow<List<SearchQuery>>
 
     @Query("SELECT COUNT (*) FROM SearchQuery")
     fun queriesCount(): Flow<Int>
@@ -135,6 +148,12 @@ interface Database {
 
     @Query("UPDATE Song SET likedAt = :likedAt WHERE id = :songId")
     fun like(songId: String, likedAt: Long?): Int
+
+    @Query("SELECT * FROM Song WHERE downloadedAt IS NOT NULL ORDER BY downloadedAt DESC")
+    fun downloadedSongs(): Flow<List<Song>>
+
+    @Query("UPDATE Song SET downloadedAt = :downloadedAt WHERE id = :songId")
+    fun updateDownloadedAt(songId: String, downloadedAt: Long?): Int
 
     @Query("UPDATE Song SET durationText = :durationText WHERE id = :songId")
     fun updateDurationText(songId: String, durationText: String): Int
@@ -223,6 +242,9 @@ interface Database {
     @Query("SELECT * FROM Playlist WHERE id = :id")
     fun playlistWithSongs(id: Long): Flow<PlaylistWithSongs?>
 
+    @Query("SELECT * FROM Playlist WHERE name = :name")
+    fun playlistByName(name: String): Playlist?
+
     @Transaction
     @Query("SELECT id, name, browseId, (SELECT COUNT(*) FROM SongPlaylistMap WHERE playlistId = id) as songCount FROM Playlist ORDER BY name ASC")
     fun playlistPreviewsByNameAsc(): Flow<List<PlaylistPreview>>
@@ -278,6 +300,9 @@ interface Database {
     @Query("SELECT * FROM Format WHERE songId = :songId")
     fun format(songId: String): Flow<Format?>
 
+    @Query("DELETE FROM Format WHERE songId = :songId")
+    fun deleteFormat(songId: String)
+
     @Transaction
     @Query("SELECT Song.*, contentLength FROM Song JOIN Format ON id = songId WHERE contentLength IS NOT NULL AND totalPlayTimeMs > 0 ORDER BY Song.ROWID DESC")
     fun songsWithContentLength(): Flow<List<SongWithContentLength>>
@@ -306,7 +331,7 @@ interface Database {
     fun search(query: String): Flow<List<Song>>
 
     @Query("SELECT albumId AS id, NULL AS name FROM SongAlbumMap WHERE songId = :songId")
-    fun songAlbumInfo(songId: String): Info
+    fun songAlbumInfo(songId: String): Info?
 
     @Query("SELECT id, name FROM Artist LEFT JOIN SongArtistMap ON id = artistId WHERE songId = :songId")
     fun songArtistInfo(songId: String): List<Info>
@@ -325,6 +350,11 @@ interface Database {
     @Query("SELECT Song.* FROM Event JOIN Song ON Song.id = songId GROUP BY songId ORDER BY MAX(timestamp) DESC LIMIT :limit")
     @RewriteQueriesToDropUnusedColumns
     fun recentlyPlayed(limit: Int = 15): Flow<List<Song>>
+
+    @Transaction
+    @Query("SELECT Song.* FROM Event JOIN Song ON Song.id = songId GROUP BY songId ORDER BY MAX(timestamp) DESC LIMIT :size")
+    @RewriteQueriesToDropUnusedColumns
+    fun history(size: Int = 1000): Flow<List<Song>>
 
     @Transaction
     @Query("SELECT Album.* FROM Album JOIN SongAlbumMap ON Album.id = SongAlbumMap.albumId JOIN Song ON Song.id = SongAlbumMap.songId WHERE Song.totalPlayTimeMs > 0 GROUP BY Album.id ORDER BY SUM(Song.totalPlayTimeMs) DESC LIMIT :limit")
@@ -384,7 +414,8 @@ interface Database {
             title = mediaItem.mediaMetadata.title!!.toString(),
             artistsText = mediaItem.mediaMetadata.artist?.toString(),
             durationText = mediaItem.mediaMetadata.extras?.getString("durationText"),
-            thumbnailUrl = mediaItem.mediaMetadata.artworkUri?.toString()
+            thumbnailUrl = mediaItem.mediaMetadata.artworkUri?.toString(),
+            explicit = mediaItem.mediaMetadata.extras?.getBoolean("explicit") == true
         ).let(block).also { song ->
             if (insert(song) == -1L) return
         }
@@ -446,7 +477,9 @@ interface Database {
     fun raw(supportSQLiteQuery: SupportSQLiteQuery): Int
 
     fun checkpoint() {
-        raw(SimpleSQLiteQuery("PRAGMA wal_checkpoint(FULL)"))
+        DatabaseInitializer.Instance.openHelper.writableDatabase
+            .query(SimpleSQLiteQuery("PRAGMA wal_checkpoint(TRUNCATE)"))
+            .use { cursor -> cursor.moveToFirst() }
     }
 }
 
@@ -468,7 +501,7 @@ interface Database {
     views = [
         SortedSongPlaylistMap::class
     ],
-    version = 23,
+    version = 25,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -498,17 +531,20 @@ abstract class DatabaseInitializer protected constructor() : RoomDatabase() {
     companion object {
         lateinit var Instance: DatabaseInitializer
 
-        context(Context)
+        context(context: Context)
         operator fun invoke() {
             if (!::Instance.isInitialized) {
                 Instance = Room
-                    .databaseBuilder(this@Context, DatabaseInitializer::class.java, "data.db")
+                    .databaseBuilder(context, DatabaseInitializer::class.java, "data.db")
                     .addMigrations(
                         From8To9Migration(),
                         From10To11Migration(),
                         From14To15Migration(),
-                        From22To23Migration()
+                        From22To23Migration(),
+                        From23To24Migration(),
+                        From24To25Migration()
                     )
+                    .fallbackToDestructiveMigration(true)
                     .build()
             }
         }
@@ -659,25 +695,38 @@ abstract class DatabaseInitializer protected constructor() : RoomDatabase() {
             it.execSQL("ALTER TABLE Song_new RENAME TO Song;")
         }
     }
-}
 
-@TypeConverters
-class Converters {
-    @TypeConverter
-    fun mediaItemFromByteArray(value: ByteArray?): MediaItem? {
-        return value?.let { byteArray ->
-            runCatching {
-                val parcel = Parcel.obtain()
-                parcel.unmarshall(byteArray, 0, byteArray.size)
-                parcel.setDataPosition(0)
-                val bundle = parcel.readBundle(MediaItem::class.java.classLoader)
-                parcel.recycle()
-
-                bundle?.let(MediaItem.CREATOR::fromBundle)
-            }.getOrNull()
+    class From23To24Migration : Migration(23, 24) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE Song ADD COLUMN explicit INTEGER NOT NULL DEFAULT false")
         }
     }
 
+    class From24To25Migration : Migration(24, 25) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE Song ADD COLUMN downloadedAt INTEGER DEFAULT NULL")
+        }
+    }
+}
+
+@Suppress("DEPRECATION")
+@TypeConverters
+class Converters {
+    @OptIn(UnstableApi::class)
+    @TypeConverter
+    fun mediaItemFromByteArray(value: ByteArray?): MediaItem? {
+        return value?.let { byteArray ->
+            val parcel = Parcel.obtain()
+            parcel.unmarshall(byteArray, 0, byteArray.size)
+            parcel.setDataPosition(0)
+            val bundle = parcel.readBundle(MediaItem::class.java.classLoader)
+            parcel.recycle()
+
+            bundle?.let(MediaItem::fromBundle)
+        }
+    }
+
+    @OptIn(androidx.media3.common.util.UnstableApi::class)
     @TypeConverter
     fun mediaItemToByteArray(mediaItem: MediaItem?): ByteArray? {
         return mediaItem?.toBundle()?.let { persistableBundle ->
@@ -691,16 +740,22 @@ class Converters {
     }
 }
 
-val Database.internal: RoomDatabase
+val internal: RoomDatabase
     get() = DatabaseInitializer.Instance
 
-fun query(block: () -> Unit) = DatabaseInitializer.Instance.queryExecutor.execute(block)
+@Suppress("EXTENSION_SHADOWED_BY_MEMBER")
+val RoomDatabase.path: String?
+    get() = openHelper.writableDatabase.path
 
-fun transaction(block: () -> Unit) = with(DatabaseInitializer.Instance) {
-    transactionExecutor.execute {
-        runInTransaction(block)
+fun query(block: () -> Unit) {
+    DatabaseInitializer.Instance.queryExecutor.execute(block)
+}
+
+fun transaction(block: () -> Unit) {
+    with(DatabaseInitializer.Instance) {
+        transactionExecutor.execute {
+            runInTransaction(block)
+        }
     }
 }
 
-val RoomDatabase.path: String?
-    get() = openHelper.writableDatabase.path

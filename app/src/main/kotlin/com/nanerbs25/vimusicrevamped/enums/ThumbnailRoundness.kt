@@ -9,7 +9,6 @@ import androidx.compose.ui.unit.dp
 import com.nanerbs25.vimusicrevamped.ui.styling.LocalAppearance
 
 enum class ThumbnailRoundness {
-    Default,
     None,
     Light,
     Medium,
@@ -17,7 +16,6 @@ enum class ThumbnailRoundness {
 
     fun shape(): Shape {
         return when (this) {
-            Default -> RoundedCornerShape(24.dp)
             None -> RectangleShape
             Light -> RoundedCornerShape(2.dp)
             Medium -> RoundedCornerShape(4.dp)
@@ -25,8 +23,5 @@ enum class ThumbnailRoundness {
         }
     }
 
-    fun listShape(): Shape = when (this) {
-        Default -> RoundedCornerShape(12.dp)
-        else -> shape()
-    }
+    fun listShape(): Shape = shape()
 }

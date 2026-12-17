@@ -27,9 +27,12 @@ inline fun ItemContainer(
     if (alternative) {
         Column(
             horizontalAlignment = horizontalAlignment,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = modifier
-                .padding(vertical = Dimensions.itemsVerticalPadding, horizontal = 16.dp)
+                .padding(
+                    vertical = Dimensions.itemsVerticalPadding,
+                    horizontal = Dimensions.collectionGridHorizontalPadding
+                )
                 .width(thumbnailSizeDp)
         ) {
             content(Modifier.align(Alignment.CenterHorizontally))
@@ -37,9 +40,12 @@ inline fun ItemContainer(
     } else {
         Row(
             verticalAlignment = verticalAlignment,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(Dimensions.sectionContentSpacing),
             modifier = modifier
-                .padding(vertical = Dimensions.itemsVerticalPadding, horizontal = 16.dp)
+                .padding(
+                    vertical = Dimensions.itemsVerticalPadding,
+                    horizontal = Dimensions.screenHorizontalPadding
+                )
                 .fillMaxWidth()
         ) {
             content(Modifier.align(Alignment.CenterVertically))
@@ -51,11 +57,12 @@ inline fun ItemContainer(
 inline fun ItemInfoContainer(
     modifier: Modifier = Modifier,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    spacing: Dp = Dimensions.itemInfoSpacing,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
         horizontalAlignment = horizontalAlignment,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing),
         modifier = modifier,
         content = content
     )

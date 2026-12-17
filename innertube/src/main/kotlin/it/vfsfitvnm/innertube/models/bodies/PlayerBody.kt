@@ -8,5 +8,7 @@ import kotlinx.serialization.Serializable
 data class PlayerBody(
     val context: Context = YouTubeClient.WEB_REMIX.toContext(),
     val videoId: String,
-    val playlistId: String? = null
+    val playlistId: String? = null,
+    val contentCheckOk: Boolean = true,
+    val racyCheckOk: Boolean = true
 )

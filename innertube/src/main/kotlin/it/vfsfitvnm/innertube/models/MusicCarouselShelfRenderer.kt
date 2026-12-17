@@ -11,6 +11,7 @@ data class MusicCarouselShelfRenderer(
     data class Content(
         val musicTwoRowItemRenderer: MusicTwoRowItemRenderer? = null,
         val musicResponsiveListItemRenderer: MusicResponsiveListItemRenderer? = null,
+        val musicNavigationButtonRenderer: MusicNavigationButtonRenderer? = null
     )
 
     @Serializable

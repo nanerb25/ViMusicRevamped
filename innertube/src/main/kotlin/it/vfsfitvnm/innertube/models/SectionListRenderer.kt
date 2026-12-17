@@ -18,7 +18,8 @@ data class SectionListRenderer(
         val musicShelfRenderer: MusicShelfRenderer? = null,
         val gridRenderer: GridRenderer? = null,
         val musicDescriptionShelfRenderer: MusicDescriptionShelfRenderer? = null,
-        val musicResponsiveHeaderRenderer: MusicResponsiveHeaderRenderer? = null
+        val musicResponsiveHeaderRenderer: MusicResponsiveHeaderRenderer? = null,
+        val musicEditablePlaylistDetailHeaderRenderer: BrowseResponse.Header.MusicEditablePlaylistDetailHeaderRenderer? = null
     ) {
         @Serializable
         data class MusicDescriptionShelfRenderer(
@@ -31,7 +32,23 @@ data class SectionListRenderer(
             val subtitle: Runs? = null,
             val secondSubtitle: Runs? = null,
             val thumbnail: ThumbnailRenderer? = null,
-            val straplineTextOne: Runs? = null
-        )
+            val straplineTextOne: Runs? = null,
+            val facepile: Facepile? = null
+        ) {
+            @Serializable
+            data class Facepile(
+                val avatarStackViewModel: AvatarStackViewModel? = null
+            ) {
+                @Serializable
+                data class AvatarStackViewModel(
+                    val text: TextContent? = null
+                ) {
+                    @Serializable
+                    data class TextContent(
+                        val content: String? = null
+                    )
+                }
+            }
+        }
     }
 }

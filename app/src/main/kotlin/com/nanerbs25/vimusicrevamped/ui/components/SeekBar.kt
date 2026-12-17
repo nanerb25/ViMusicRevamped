@@ -1,22 +1,35 @@
 package com.nanerbs25.vimusicrevamped.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -26,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToLong
@@ -41,29 +55,35 @@ fun SeekBar(
     color: Color,
     backgroundColor: Color,
     modifier: Modifier = Modifier,
-    barHeight: Dp = 10.dp,
+    @Suppress("UNUSED_PARAMETER") barHeight: Dp = 10.dp,
     scrubberColor: Color = color,
-    scrubberRadius: Dp = 12.dp,
+    @Suppress("UNUSED_PARAMETER") scrubberRadius: Dp = 12.dp,
     shape: Shape = CircleShape,
-    drawSteps: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") drawSteps: Boolean = false,
     isActive: Boolean = true,
     isWavy: Boolean = false
 ) {
-    val isDragging = remember {
-        MutableTransitionState(false)
-    }
-
-    val transition = updateTransition(transitionState = isDragging, label = null)
-    val currentBarHeight by transition.animateDp(label = "") { if (it) 12.dp else barHeight }
-
-    val progress = if (maximumValue <= minimumValue) {
+    val rawProgress = if (maximumValue <= minimumValue) {
         0f
     } else {
-        ((value.toFloat() - minimumValue) / (maximumValue - minimumValue))
-            .coerceIn(0f, 1f)
+        ((value.toFloat() - minimumValue) / (maximumValue - minimumValue)).coerceIn(0f, 1f)
     }
 
     if (isWavy) {
+        val isDragging = remember {
+            MutableTransitionState(false)
+        }
+        val transition = rememberTransition(transitionState = isDragging, label = "WavyDragTransition")
+        val handleScale by transition.animateFloat(label = "HandleScale") { if (it) 1.25f else 1.0f }
+        val currentBarHeight by transition.animateDp(label = "BarHeight") { if (it) 5.dp else 3.dp }
+
+        val animatedProgress by animateFloatAsState(
+            targetValue = rawProgress,
+            animationSpec = if (isDragging.targetState) snap() else tween(durationMillis = 250, easing = FastOutSlowInEasing),
+            label = "WavySeekBarProgressAnimation"
+        )
+        val progress = if (isDragging.targetState) rawProgress else animatedProgress
+
         Box(
             modifier = modifier
                 .pointerInput(minimumValue, maximumValue) {
@@ -104,24 +124,27 @@ fun SeekBar(
 
                     detectTapGestures(
                         onPress = { offset ->
+                            isDragging.targetState = true
                             onDragStart(
                                 (offset.x / size.width * (maximumValue - minimumValue) + minimumValue)
                                     .roundToLong()
                                     .coerceIn(minimumValue, maximumValue)
                             )
+                            tryAwaitRelease()
+                            isDragging.targetState = false
                         },
                         onTap = {
                             onDragEnd()
                         }
                     )
                 }
-                .padding(horizontal = scrubberRadius)
-                .height(scrubberRadius * 2f),
+                .padding(horizontal = 8.dp)
+                .height(28.dp),
             contentAlignment = androidx.compose.ui.Alignment.Center
         ) {
             Spacer(
                 modifier = Modifier
-                    .height(3.dp)
+                    .height(currentBarHeight)
                     .fillMaxWidth()
                     .background(color = backgroundColor, shape = shape)
             )
@@ -129,19 +152,19 @@ fun SeekBar(
             WavySeekBarWave(
                 progress = progress,
                 isActive = isActive,
-                barHeight = 3.dp,
+                barHeight = currentBarHeight,
                 color = color
             )
 
             Spacer(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(scrubberRadius * 2f)
+                    .height(28.dp)
                     .drawBehind {
                         val progressWidth = size.width * progress
                         val centerY = size.height / 2f
-                        val handleWidth = 3.dp.toPx()
-                        val handleHeight = 16.dp.toPx()
+                        val handleWidth = (4.dp * handleScale).toPx()
+                        val handleHeight = (20.dp * handleScale).toPx()
                         val handleX = (progressWidth - handleWidth / 2f)
                             .coerceIn(0f, (size.width - handleWidth).coerceAtLeast(0f))
                         drawRoundRect(
@@ -156,111 +179,63 @@ fun SeekBar(
         return
     }
 
-    // New M3 Expressive Seekbar
-    Canvas(
-        modifier = modifier
-            .pointerInput(minimumValue, maximumValue) {
-                if (maximumValue <= minimumValue) return@pointerInput
-
-                var acc = 0f
-
-                detectHorizontalDragGestures(
-                    onDragStart = { offset ->
-                        isDragging.targetState = true
-                        val startingPosition = (
-                            offset.x / size.width * (maximumValue - minimumValue) + minimumValue
-                        ).roundToLong().coerceIn(minimumValue, maximumValue)
-                        onDragStart(startingPosition)
-                    },
-                    onHorizontalDrag = { _, delta ->
-                        acc += delta / size.width * (maximumValue - minimumValue)
-
-                        if (acc !in -1f..1f) {
-                            onDrag(acc.toLong())
-                            acc -= acc.toLong()
-                        }
-                    },
-                    onDragEnd = {
-                        isDragging.targetState = false
-                        acc = 0f
-                        onDragEnd()
-                    },
-                    onDragCancel = {
-                        isDragging.targetState = false
-                        acc = 0f
-                        onDragEnd()
-                    }
-                )
-            }
-            .pointerInput(minimumValue, maximumValue) {
-                if (maximumValue <= minimumValue) return@pointerInput
-
-                detectTapGestures(
-                    onPress = { offset ->
-                        onDragStart(
-                            (offset.x / size.width * (maximumValue - minimumValue) + minimumValue)
-                                .roundToLong()
-                                .coerceIn(minimumValue, maximumValue)
-                        )
-                    },
-                    onTap = {
-                        onDragEnd()
-                    }
-                )
-            }
-            .fillMaxWidth()
-            .height(28.dp)
-    ) {
-        val centerY = size.height / 2f
-        val trackPx = currentBarHeight.toPx()
-        val cornerRadius = CornerRadius(trackPx / 2f, trackPx / 2f)
-
-        val handleWidth = 4.dp.toPx()
-        val handleHeight = 24.dp.toPx()
-        val gap = 6.dp.toPx()
-
-        val progressX = size.width * progress
-
-        // 1. Active Track (Left)
-        val activeWidth = (progressX - gap / 2f).coerceAtLeast(0f)
-        if (activeWidth > 0f) {
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(0f, centerY - trackPx / 2f),
-                size = Size(activeWidth, trackPx),
-                cornerRadius = cornerRadius
-            )
-        }
-
-        // 2. Inactive Track (Right)
-        val inactiveStart = (progressX + gap / 2f).coerceAtMost(size.width)
-        val inactiveWidth = (size.width - inactiveStart).coerceAtLeast(0f)
-        if (inactiveWidth > 0f) {
-            drawRoundRect(
-                color = backgroundColor,
-                topLeft = Offset(inactiveStart, centerY - trackPx / 2f),
-                size = Size(inactiveWidth, trackPx),
-                cornerRadius = cornerRadius
-            )
-
-            // Small end dot inside inactive track end
-            val dotRadius = 2.dp.toPx()
-            drawCircle(
-                color = color.copy(alpha = 0.5f),
-                radius = dotRadius,
-                center = Offset(size.width - trackPx / 2f, centerY)
-            )
-        }
-
-        // 3. Vertical Handle Scrubber
-        val handleX = (progressX - handleWidth / 2f).coerceIn(0f, size.width - handleWidth)
-        drawRoundRect(
-            color = scrubberColor,
-            topLeft = Offset(handleX, centerY - handleHeight / 2f),
-            size = Size(handleWidth, handleHeight),
-            cornerRadius = CornerRadius(handleWidth / 2f, handleWidth / 2f)
-        )
+    val targetProgress = if (maximumValue <= minimumValue) {
+        0f
+    } else {
+        ((value.toFloat() - minimumValue) / (maximumValue - minimumValue)).coerceIn(0f, 1f)
     }
+
+    val sliderState = rememberSliderState(
+        value = targetProgress
+    )
+
+    val animatedProgress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = if (sliderState.isDragging) snap() else tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        label = "SeekBarProgressAnimation"
+    )
+
+    if (!sliderState.isDragging) {
+        sliderState.value = animatedProgress
+    }
+
+    var isDraggingLocally by remember { mutableStateOf(false) }
+
+    Slider(
+        state = sliderState,
+        onValueChange = { newProgress ->
+            sliderState.value = newProgress
+            if (maximumValue > minimumValue) {
+                val newValue = (newProgress * (maximumValue - minimumValue) + minimumValue)
+                    .roundToLong()
+                    .coerceIn(minimumValue, maximumValue)
+
+                if (sliderState.isDragging) {
+                    if (!isDraggingLocally) {
+                        isDraggingLocally = true
+                        onDragStart(newValue)
+                    } else {
+                        onDrag(newValue - value)
+                    }
+                } else {
+                    onDragStart(newValue)
+                    onDragEnd()
+                }
+            }
+        },
+        onValueChangeFinished = {
+            if (isDraggingLocally) {
+                isDraggingLocally = false
+                onDragEnd()
+            }
+        },
+        colors = SliderDefaults.colors(
+            thumbColor = scrubberColor,
+            activeTrackColor = color,
+            inactiveTrackColor = backgroundColor
+        ),
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -270,14 +245,23 @@ private fun WavySeekBarWave(
     barHeight: Dp,
     color: Color,
 ) {
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition()
+    val density = LocalDensity.current
+    val transition = rememberInfiniteTransition(label = "WavyWaveAnimation")
     val wavePhase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * kotlin.math.PI).toFloat(),
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = androidx.compose.animation.core.tween(durationMillis = 1300, easing = androidx.compose.animation.core.LinearEasing),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Restart
-        )
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1300, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "WavePhase"
+    )
+
+    val targetAmplitude = with(density) { if (isActive) 1.5.dp.toPx() else 0f }
+    val animatedAmplitude by animateFloatAsState(
+        targetValue = targetAmplitude,
+        animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+        label = "WavyAmplitudeAnimation"
     )
 
     val wavePath = remember { androidx.compose.ui.graphics.Path() }
@@ -286,7 +270,7 @@ private fun WavySeekBarWave(
         val progressWidth = size.width * progress
         if (progressWidth <= 0f) return@Canvas
         val centerY = size.height / 2f
-        val amplitude = if (isActive) 1.5.dp.toPx() else 0f
+        val amplitude = animatedAmplitude
 
         wavePath.reset()
         wavePath.moveTo(0f, centerY + kotlin.math.sin(wavePhase) * amplitude)

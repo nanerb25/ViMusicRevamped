@@ -29,3 +29,5 @@ data class Runs(
         val navigationEndpoint: NavigationEndpoint? = null,
     )
 }
+
+fun <T> List<T>.oddElements(): List<T> = filterIndexed { index, _ -> index % 2 == 0 }

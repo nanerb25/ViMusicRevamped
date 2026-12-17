@@ -1,14 +1,9 @@
 package com.nanerbs25.vimusicrevamped.ui.components.themed
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -20,10 +15,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,20 +38,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.nanerbs25.vimusicrevamped.ui.styling.LocalAppearance
-import com.nanerbs25.vimusicrevamped.utils.center
 import com.nanerbs25.vimusicrevamped.utils.drawCircle
 import com.nanerbs25.vimusicrevamped.utils.medium
-import com.nanerbs25.vimusicrevamped.utils.secondary
-import com.nanerbs25.vimusicrevamped.utils.semiBold
 import kotlinx.coroutines.delay
 
 @Composable
@@ -70,90 +61,58 @@ fun TextFieldDialog(
     onCancel: () -> Unit = onDismiss,
     isTextInputValid: (String) -> Boolean = { it.isNotEmpty() }
 ) {
-    val focusRequester = remember {
-        FocusRequester()
-    }
-    val (colorPalette, typography) = LocalAppearance.current
+    val focusRequester = remember { FocusRequester() }
+    var text by rememberSaveable(initialTextInput) { mutableStateOf(initialTextInput) }
+    val (colorPalette) = LocalAppearance.current
 
-    var textFieldValue by rememberSaveable(initialTextInput, stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(
-            TextFieldValue(
-                text = initialTextInput,
-                selection = TextRange(initialTextInput.length)
-            )
-        )
-    }
-
-    DefaultDialog(
-        onDismiss = onDismiss,
-        modifier = modifier
-    ) {
-        BasicTextField(
-            value = textFieldValue,
-            onValueChange = { textFieldValue = it },
-            textStyle = typography.xs.semiBold.center,
-            singleLine = singleLine,
-            maxLines = maxLines,
-            keyboardOptions = KeyboardOptions(imeAction = if (singleLine) ImeAction.Done else ImeAction.None),
-            keyboardActions = KeyboardActions(
-                onDone = {
-                    if (isTextInputValid(textFieldValue.text)) {
-                        onDismiss()
-                        onDone(textFieldValue.text)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colorPalette.background1,
+        titleContentColor = colorPalette.text,
+        textContentColor = colorPalette.text,
+        title = { Text(text = "Enter value") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text(hintText) },
+                singleLine = singleLine,
+                maxLines = maxLines,
+                keyboardOptions = KeyboardOptions(imeAction = if (singleLine) ImeAction.Done else ImeAction.None),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        if (isTextInputValid(text)) {
+                            onDismiss()
+                            onDone(text)
+                        }
                     }
-                }
-            ),
-            cursorBrush = SolidColor(colorPalette.text),
-            decorationBox = { innerTextField ->
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                ) {
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = textFieldValue.text.isEmpty(),
-                        enter = fadeIn(tween(100)),
-                        exit = fadeOut(tween(100)),
-                    ) {
-                        BasicText(
-                            text = hintText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = typography.xs.semiBold.secondary,
-                        )
-                    }
-
-                    innerTextField()
-                }
-            },
-            modifier = Modifier
-                .padding(all = 16.dp)
-                .weight(weight = 1f, fill = false)
-                .focusRequester(focusRequester)
-        )
-
-        Row(
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            modifier = Modifier
-                .fillMaxWidth()
-        ) {
-            DialogTextButton(
-                text = cancelText,
-                onClick = onCancel
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
             )
-
-            DialogTextButton(
-                primary = true,
-                text = doneText,
+        },
+        confirmButton = {
+            TextButton(
                 onClick = {
-                    if (isTextInputValid(textFieldValue.text)) {
+                    if (isTextInputValid(text)) {
                         onDismiss()
-                        onDone(textFieldValue.text)
+                        onDone(text)
                     }
                 }
-            )
-        }
-    }
+            ) {
+                Text(doneText)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onCancel
+            ) {
+                Text(cancelText)
+            }
+        },
+        modifier = modifier
+    )
 
     LaunchedEffect(Unit) {
         delay(300)
@@ -171,39 +130,33 @@ fun ConfirmationDialog(
     confirmText: String = "Confirm",
     onCancel: () -> Unit = onDismiss
 ) {
-    val (_, typography) = LocalAppearance.current
+    val (colorPalette) = LocalAppearance.current
 
-    DefaultDialog(
-        onDismiss = onDismiss,
-        modifier = modifier
-    ) {
-        BasicText(
-            text = text,
-            style = typography.xs.medium.center,
-            modifier = Modifier
-                .padding(all = 16.dp)
-        )
-
-        Row(
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            modifier = Modifier
-                .fillMaxWidth()
-        ) {
-            DialogTextButton(
-                text = cancelText,
-                onClick = onCancel
-            )
-
-            DialogTextButton(
-                text = confirmText,
-                primary = true,
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colorPalette.background1,
+        titleContentColor = colorPalette.text,
+        textContentColor = colorPalette.text,
+        text = { Text(text = text) },
+        confirmButton = {
+            TextButton(
                 onClick = {
                     onConfirm()
                     onDismiss()
                 }
-            )
-        }
-    }
+            ) {
+                Text(confirmText)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onCancel
+            ) {
+                Text(cancelText)
+            }
+        },
+        modifier = modifier
+    )
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -246,36 +199,31 @@ inline fun <T> ValueSelectorDialog(
 ) {
     val (colorPalette, typography) = LocalAppearance.current
 
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = modifier
-                .padding(all = 48.dp)
-                .background(color = colorPalette.background1, shape = RoundedCornerShape(28.dp))
-                .padding(vertical = 20.dp),
-        ) {
-            BasicText(
-                text = title,
-                style = typography.s.semiBold,
-                modifier = Modifier
-                    .padding(vertical = 8.dp, horizontal = 24.dp)
-            )
-
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colorPalette.background1,
+        titleContentColor = colorPalette.text,
+        textContentColor = colorPalette.text,
+        title = { Text(text = title) },
+        text = {
+            val scrollState = rememberScrollState()
             Column(
                 modifier = Modifier
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
+                    .fillMaxWidth()
             ) {
                 values.forEach { value ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier
-                            .clickable(
+                            .animatedClickable(
                                 onClick = {
                                     onDismiss()
                                     onValueSelected(value)
                                 }
                             )
-                            .padding(vertical = 12.dp, horizontal = 24.dp)
+                            .padding(vertical = 12.dp, horizontal = 8.dp)
                             .fillMaxWidth()
                     ) {
                         if (selectedValue == value) {
@@ -317,18 +265,14 @@ inline fun <T> ValueSelectorDialog(
                     }
                 }
             }
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .padding(end = 24.dp)
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss
             ) {
-                DialogTextButton(
-                    text = "Cancel",
-                    onClick = onDismiss,
-                    modifier = Modifier
-                )
+                Text("Cancel")
             }
-        }
-    }
+        },
+        modifier = modifier
+    )
 }

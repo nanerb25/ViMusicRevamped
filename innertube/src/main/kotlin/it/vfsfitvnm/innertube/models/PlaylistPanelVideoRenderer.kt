@@ -10,4 +10,5 @@ data class PlaylistPanelVideoRenderer(
     val lengthText: Runs? = null,
     val navigationEndpoint: NavigationEndpoint? = null,
     val thumbnail: ThumbnailRenderer.MusicThumbnailRenderer.Thumbnail? = null,
+    val badges: List<Badge>? = null
 )

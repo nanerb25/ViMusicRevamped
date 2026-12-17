@@ -30,10 +30,10 @@ open class Route internal constructor(val tag: String) {
 
 @Immutable
 class Route0(tag: String) : Route(tag) {
-    context(RouteHandlerScope)
+    context(scope: RouteHandlerScope)
     @Composable
     operator fun invoke(content: @Composable () -> Unit) {
-        if (this == route) {
+        if (this == scope.route) {
             content()
         }
     }
@@ -45,11 +45,14 @@ class Route0(tag: String) : Route(tag) {
 
 @Immutable
 class Route1<P0>(tag: String) : Route(tag) {
-    context(RouteHandlerScope)
+    context(scope: RouteHandlerScope)
     @Composable
     operator fun invoke(content: @Composable (P0) -> Unit) {
-        if (this == route) {
-            content(parameters[0] as P0)
+        if (this == scope.route) {
+            val p0 = runCatching { scope.parameters[0] as P0 }.getOrNull()
+            if (p0 != null || scope.parameters[0] == null) {
+                content(p0 as P0)
+            }
         }
     }
 
@@ -65,15 +68,60 @@ class Route1<P0>(tag: String) : Route(tag) {
 
 @Immutable
 class Route2<P0, P1>(tag: String) : Route(tag) {
-    context(RouteHandlerScope)
+    context(scope: RouteHandlerScope)
     @Composable
     operator fun invoke(content: @Composable (P0, P1) -> Unit) {
-        if (this == route) {
-            content(parameters[0] as P0, parameters[1] as P1)
+        if (this == scope.route) {
+            val p0 = runCatching { scope.parameters[0] as P0 }.getOrNull()
+            val p1 = runCatching { scope.parameters[1] as P1 }.getOrNull()
+            if ((p0 != null || scope.parameters[0] == null) && (p1 != null || scope.parameters[1] == null)) {
+                content(p0 as P0, p1 as P1)
+            }
         }
     }
 
     fun global(p0: P0, p1: P1) {
         globalRouteFlow.tryEmit(this to arrayOf(p0, p1))
+    }
+}
+
+@Immutable
+class Route3<P0, P1, P2>(tag: String) : Route(tag) {
+    context(scope: RouteHandlerScope)
+    @Composable
+    operator fun invoke(content: @Composable (P0, P1, P2) -> Unit) {
+        if (this == scope.route) {
+            val p0 = runCatching { scope.parameters[0] as P0 }.getOrNull()
+            val p1 = runCatching { scope.parameters[1] as P1 }.getOrNull()
+            val p2 = runCatching { scope.parameters[2] as P2 }.getOrNull()
+            if ((p0 != null || scope.parameters[0] == null) && (p1 != null || scope.parameters[1] == null) && (p2 != null || scope.parameters[2] == null)) {
+                content(p0 as P0, p1 as P1, p2 as P2)
+            }
+        }
+    }
+
+    fun global(p0: P0, p1: P1, p2: P2) {
+        globalRouteFlow.tryEmit(this to arrayOf(p0, p1, p2))
+    }
+}
+
+@Immutable
+class Route4<P0, P1, P2, P3>(tag: String) : Route(tag) {
+    context(scope: RouteHandlerScope)
+    @Composable
+    operator fun invoke(content: @Composable (P0, P1, P2, P3) -> Unit) {
+        if (this == scope.route) {
+            val p0 = runCatching { scope.parameters[0] as P0 }.getOrNull()
+            val p1 = runCatching { scope.parameters[1] as P1 }.getOrNull()
+            val p2 = runCatching { scope.parameters[2] as P2 }.getOrNull()
+            val p3 = runCatching { scope.parameters[3] as P3 }.getOrNull()
+            if ((p0 != null || scope.parameters[0] == null) && (p1 != null || scope.parameters[1] == null) && (p2 != null || scope.parameters[2] == null) && (p3 != null || scope.parameters[3] == null)) {
+                content(p0 as P0, p1 as P1, p2 as P2, p3 as P3)
+            }
+        }
+    }
+
+    fun global(p0: P0, p1: P1, p2: P2, p3: P3) {
+        globalRouteFlow.tryEmit(this to arrayOf(p0, p1, p2, p3))
     }
 }

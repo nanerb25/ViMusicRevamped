@@ -3,7 +3,6 @@ package com.nanerbs25.vimusicrevamped.ui.components.themed
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -61,7 +60,7 @@ fun MenuEntry(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(24.dp),
         modifier = Modifier
-            .clickable(enabled = enabled, onClick = onClick)
+            .animatedClickable(enabled = enabled, onClick = onClick)
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.4f)
             .padding(horizontal = 24.dp)

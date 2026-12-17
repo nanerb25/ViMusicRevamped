@@ -1,32 +1,45 @@
 package com.nanerbs25.vimusicrevamped.ui.screens.settings
 
-import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.with
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,37 +47,41 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import it.vfsfitvnm.compose.routing.RouteHandler
+import androidx.compose.foundation.ScrollState
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.lerp
 import com.nanerbs25.vimusicrevamped.LocalPlayerAwareWindowInsets
 import com.nanerbs25.vimusicrevamped.R
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.Box
-import com.nanerbs25.vimusicrevamped.ui.styling.Dimensions
-import com.nanerbs25.vimusicrevamped.ui.components.themed.Header
 import com.nanerbs25.vimusicrevamped.ui.components.themed.Scaffold
 import com.nanerbs25.vimusicrevamped.ui.components.themed.Switch
 import com.nanerbs25.vimusicrevamped.ui.components.themed.ValueSelectorDialog
-import com.nanerbs25.vimusicrevamped.ui.screens.globalRoutes
+import com.nanerbs25.vimusicrevamped.ui.styling.Dimensions
 import com.nanerbs25.vimusicrevamped.ui.styling.LocalAppearance
-import com.nanerbs25.vimusicrevamped.utils.color
-import com.nanerbs25.vimusicrevamped.utils.secondary
 import com.nanerbs25.vimusicrevamped.utils.semiBold
+
+private val GroupOuterRadius = 24.dp
+private val GroupInnerRadius = 4.dp
+private val GroupItemGap = 2.dp
 
 @ExperimentalFoundationApi
 @ExperimentalAnimationApi
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(onBack: () -> Unit = {}) {
     val saveableStateHolder = rememberSaveableStateHolder()
     var destination by rememberSaveable { mutableStateOf(SettingsDestination.Home) }
 
@@ -74,45 +91,50 @@ fun SettingsScreen() {
         }
     }
 
-    RouteHandler(listenToGlobalEmitter = true) {
-        globalRoutes()
-
-        host {
-            Scaffold(
-                topIconButtonId = if (destination == SettingsDestination.Home) null else R.drawable.chevron_back,
-                onTopIconButtonClick = {
-                    if (destination == SettingsDestination.Home) pop() else destination = SettingsDestination.Home
-                },
-                tabIndex = 0,
-                onTabChanged = {},
-                tabColumnContent = {},
-                showTabs = false,
-                content = { _ ->
-                    AnimatedContent(
-                        targetState = destination,
-                        transitionSpec = {
-                            (fadeIn(tween(200)) + scaleIn(initialScale = 0.98f, animationSpec = tween(200))) with
-                                fadeOut(tween(150))
-                        }
-                    ) { page ->
-                        saveableStateHolder.SaveableStateProvider(page.name) {
-                            when (page) {
-                                SettingsDestination.Home -> SettingsHomePage(
-                                    onNavigate = { destination = it }
-                                )
-                                SettingsDestination.Appearance -> AppearanceSettings()
-                                SettingsDestination.Player -> PlayerSettings()
-                                SettingsDestination.Cache -> CacheSettings()
-                                SettingsDestination.Database -> DatabaseSettings()
-                                SettingsDestination.Other -> OtherSettings()
-                                SettingsDestination.About -> About()
-                            }
-                        }
+    Scaffold(
+        topIconButtonId = null,
+        onTopIconButtonClick = {},
+        tabIndex = 0,
+        onTabChanged = {},
+        tabColumnContent = {},
+        showTabs = false,
+        content = { _ ->
+            AnimatedContent(
+                targetState = destination,
+                transitionSpec = {
+                    (fadeIn(tween(200)) + scaleIn(initialScale = 0.98f, animationSpec = tween(200))) togetherWith
+                            fadeOut(tween(150))
+                }
+            ) { page ->
+                saveableStateHolder.SaveableStateProvider(page.name) {
+                    when (page) {
+                        SettingsDestination.Home -> SettingsHomePage(
+                            onBack = onBack,
+                            onNavigate = { destination = it }
+                        )
+                        SettingsDestination.Appearance -> AppearanceSettings(
+                            onBack = { destination = SettingsDestination.Home }
+                        )
+                        SettingsDestination.Player -> PlayerSettings(
+                            onBack = { destination = SettingsDestination.Home }
+                        )
+                        SettingsDestination.Cache -> CacheSettings(
+                            onBack = { destination = SettingsDestination.Home }
+                        )
+                        SettingsDestination.Database -> DatabaseSettings(
+                            onBack = { destination = SettingsDestination.Home }
+                        )
+                        SettingsDestination.Other -> OtherSettings(
+                            onBack = { destination = SettingsDestination.Home }
+                        )
+                        SettingsDestination.About -> About(
+                            onBack = { destination = SettingsDestination.Home }
+                        )
                     }
                 }
-            )
+            }
         }
-    }
+    )
 }
 
 private enum class SettingsDestination {
@@ -125,88 +147,204 @@ private enum class SettingsDestination {
     About
 }
 
+private val CollapsedBarHeight = 64.dp
+private val ExpandedExtraHeight = 68.dp
+
 @Composable
-private fun SettingsHomePage(onNavigate: (SettingsDestination) -> Unit) {
+internal fun SettingsTopAppBar(
+    title: String,
+    onBack: () -> Unit,
+    topInset: Dp,
+    scrollState: ScrollState? = null
+) {
     val (colorPalette, typography) = LocalAppearance.current
+    val density = LocalDensity.current
+
+    val collapseRangePx = with(density) { ExpandedExtraHeight.toPx() }
+    val scrollOffsetPx = scrollState?.value?.toFloat() ?: 0f
+    val collapseFraction = if (collapseRangePx > 0f) {
+        (scrollOffsetPx / collapseRangePx).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
+    val barHeight = lerp(CollapsedBarHeight + ExpandedExtraHeight, CollapsedBarHeight, collapseFraction)
+    val containerColor = lerp(colorPalette.background0, colorPalette.background1, collapseFraction * 0.65f)
+
+    // Smoothly shrink and slide the title from the large expanded position into the top bar row
+    val titleScale = androidx.compose.ui.util.lerp(1.42f, 1.0f, collapseFraction)
+    val titleStartPadding = lerp(24.dp, 68.dp, collapseFraction)
+    val titleBottomPadding = lerp(14.dp, 18.dp, collapseFraction)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(containerColor)
+            .padding(top = topInset)
+            .height(barHeight)
+    ) {
+        SettingsBackButton(
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 16.dp, top = 12.dp)
+        )
+
+        Text(
+            text = title,
+            style = typography.l.semiBold.copy(color = colorPalette.text),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = titleStartPadding, end = 24.dp, bottom = titleBottomPadding)
+                .graphicsLayer {
+                    scaleX = titleScale
+                    scaleY = titleScale
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                }
+        )
+    }
+}
+
+@Composable
+internal fun SettingsBackButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val (colorPalette) = LocalAppearance.current
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = colorPalette.background1,
+        modifier = modifier.size(40.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                painter = painterResource(R.drawable.chevron_back),
+                contentDescription = "Back",
+                tint = colorPalette.text,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Android 17 AOSP / M3 Expressive segmented card group.
+ * Outer corners are clipped to 24.dp, inner items use 4.dp corners with a 2.dp gap.
+ */
+@Composable
+fun SettingsCardGroup(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(GroupItemGap),
+        modifier = modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(GroupOuterRadius)),
+        content = content
+    )
+}
+
+@Composable
+fun SettingsDivider() {
+    // No-op: vertical gap between segmented cards is handled by SettingsCardGroup.
+}
+
+@Composable
+private fun SettingsHomePage(
+    onBack: () -> Unit,
+    onNavigate: (SettingsDestination) -> Unit
+) {
+    val (colorPalette) = LocalAppearance.current
     val scrollState = rememberScrollState()
     val topInset = LocalPlayerAwareWindowInsets.current
         .only(WindowInsetsSides.Top)
         .asPaddingValues()
         .calculateTopPadding()
-    val expandedHeaderHeight = Dimensions.headerHeight
 
-    Column(
+    Box(
         modifier = Modifier
             .background(colorPalette.background0)
             .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(
-                LocalPlayerAwareWindowInsets.current
-                    .only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
-                    .asPaddingValues()
-            )
     ) {
-        Header(
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(
+                    LocalPlayerAwareWindowInsets.current
+                        .only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
+                        .asPaddingValues()
+                )
+        ) {
+            Spacer(modifier = Modifier.height(topInset + CollapsedBarHeight + ExpandedExtraHeight))
+
+            SettingsEntryGroupText(title = "General")
+            SettingsCardGroup {
+                SettingsMenuCard(
+                    title = "Appearance",
+                    summary = "Theme, colors and thumbnail style",
+                    icon = R.drawable.color_palette,
+                    onClick = { onNavigate(SettingsDestination.Appearance) }
+                )
+                SettingsMenuCard(
+                    title = "Player",
+                    summary = "Controls and audio behavior",
+                    icon = R.drawable.play,
+                    onClick = { onNavigate(SettingsDestination.Player) }
+                )
+                SettingsMenuCard(
+                    title = "Other",
+                    summary = "Playback and app options",
+                    icon = R.drawable.shapes,
+                    onClick = { onNavigate(SettingsDestination.Other) }
+                )
+            }
+
+            SettingsGroupSpacer()
+
+            SettingsEntryGroupText(title = "Storage")
+            SettingsCardGroup {
+                SettingsMenuCard(
+                    title = "Cache",
+                    summary = "Image and audio storage limits",
+                    icon = R.drawable.server,
+                    onClick = { onNavigate(SettingsDestination.Cache) }
+                )
+                SettingsMenuCard(
+                    title = "Database",
+                    summary = "Back up and manage app data",
+                    icon = R.drawable.server,
+                    onClick = { onNavigate(SettingsDestination.Database) }
+                )
+            }
+
+            SettingsGroupSpacer()
+
+            SettingsEntryGroupText(title = "About app")
+            SettingsCardGroup {
+                SettingsMenuCard(
+                    title = "About",
+                    summary = "Version, credits and links",
+                    icon = R.drawable.information,
+                    onClick = { onNavigate(SettingsDestination.About) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(36.dp))
+        }
+
+        SettingsTopAppBar(
             title = "Settings",
-            scrollState = scrollState,
+            onBack = onBack,
             topInset = topInset,
-            expandedHeight = expandedHeaderHeight
+            scrollState = scrollState
         )
-
-        SettingsMenuSection(title = "General")
-        SettingsMenuCard(
-            title = "Appearance",
-            summary = "Theme, colors and thumbnail style",
-            icon = R.drawable.color_palette,
-            onClick = { onNavigate(SettingsDestination.Appearance) }
-        )
-        SettingsMenuCard(
-            title = "Player",
-            summary = "Controls and audio behavior",
-            icon = R.drawable.play,
-            onClick = { onNavigate(SettingsDestination.Player) }
-        )
-        SettingsMenuCard(
-            title = "Other",
-            summary = "Playback and app options",
-            icon = R.drawable.shapes,
-            onClick = { onNavigate(SettingsDestination.Other) }
-        )
-
-        SettingsMenuSection(title = "Storage")
-        SettingsMenuCard(
-            title = "Cache",
-            summary = "Image and audio storage limits",
-            icon = R.drawable.server,
-            onClick = { onNavigate(SettingsDestination.Cache) }
-        )
-        SettingsMenuCard(
-            title = "Database",
-            summary = "Back up and manage app data",
-            icon = R.drawable.server,
-            onClick = { onNavigate(SettingsDestination.Database) }
-        )
-
-        SettingsMenuSection(title = "About app")
-        SettingsMenuCard(
-            title = "About",
-            summary = "Version, credits and links",
-            icon = R.drawable.information,
-            onClick = { onNavigate(SettingsDestination.About) }
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
     }
-}
-
-@Composable
-private fun SettingsMenuSection(title: String) {
-    val (colorPalette, typography) = LocalAppearance.current
-    BasicText(
-        text = title,
-        style = typography.m.semiBold.copy(color = colorPalette.accent),
-        modifier = Modifier.padding(start = 24.dp, top = 28.dp, bottom = 12.dp)
-    )
 }
 
 @Composable
@@ -217,58 +355,59 @@ private fun SettingsMenuCard(
     onClick: () -> Unit
 ) {
     val (colorPalette, typography) = LocalAppearance.current
+    val itemShape = RoundedCornerShape(GroupInnerRadius)
 
-    androidx.compose.material3.Card(
-        colors = androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = colorPalette.background1
-        ),
-        shape = RoundedCornerShape(20.dp),
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 1.dp),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .padding(horizontal = 16.dp, vertical = 4.dp)
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .heightIn(min = 76.dp)
+            .clip(itemShape)
+            .background(colorPalette.background1)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 16.dp)
-                .fillMaxWidth()
+        Surface(
+            shape = CircleShape,
+            color = colorPalette.accent.copy(alpha = if (colorPalette.isDark) 0.20f else 0.14f),
+            modifier = Modifier.size(44.dp)
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(colorPalette.accent.copy(alpha = 0.16f))
-            ) {
-                Image(
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
                     painter = painterResource(icon),
                     contentDescription = null,
-                    colorFilter = ColorFilter.tint(colorPalette.accent),
+                    tint = colorPalette.accent,
                     modifier = Modifier.size(22.dp)
                 )
             }
+        }
 
-            Column(modifier = Modifier.weight(1f)) {
-                BasicText(
-                    text = title,
-                    style = typography.m.semiBold.copy(color = colorPalette.text)
-                )
-                BasicText(
-                    text = summary,
-                    style = typography.xs.secondary
-                )
-            }
+        Spacer(modifier = Modifier.width(16.dp))
 
-            Image(
-                painter = painterResource(R.drawable.chevron_forward),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(colorPalette.textSecondary),
-                modifier = Modifier.size(18.dp)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = typography.s.semiBold.copy(color = colorPalette.text),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = summary,
+                style = typography.xs.copy(color = colorPalette.textSecondary),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Icon(
+            painter = painterResource(R.drawable.chevron_forward),
+            contentDescription = null,
+            tint = colorPalette.textSecondary,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
@@ -349,7 +488,12 @@ fun SwitchSettingEntry(
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             onCheckedChange(!isChecked)
         },
-        trailingContent = { Switch(isChecked = isChecked) },
+        trailingContent = {
+            Switch(
+                isChecked = isChecked,
+                onCheckedChange = onCheckedChange
+            )
+        },
         modifier = modifier
     )
 }
@@ -365,33 +509,34 @@ fun SettingsEntry(
 ) {
     val (colorPalette, typography) = LocalAppearance.current
 
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .clickable(enabled = isEnabled, onClick = onClick)
-            .alpha(if (isEnabled) 1f else 0.5f)
-            .padding(start = 8.dp)
-            .padding(all = 14.dp)
-            .fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-        ) {
-            BasicText(
+    ListItem(
+        headlineContent = {
+            Text(
                 text = title,
-                style = typography.xs.semiBold.copy(color = colorPalette.text),
+                style = typography.xs.semiBold.copy(color = colorPalette.text)
             )
-
-            BasicText(
+        },
+        supportingContent = {
+            Text(
                 text = text,
-                style = typography.xs.semiBold.copy(color = colorPalette.textSecondary),
+                style = typography.xxs.copy(color = colorPalette.textSecondary)
             )
-        }
-
-        trailingContent?.invoke()
-    }
+        },
+        trailingContent = trailingContent,
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 68.dp)
+            .clip(RoundedCornerShape(GroupInnerRadius))
+            .background(colorPalette.background1)
+            .clickable(
+                enabled = isEnabled,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .alpha(if (isEnabled) 1f else 0.48f)
+    )
 }
 
 @Composable
@@ -399,14 +544,11 @@ fun SettingsDescription(
     text: String,
     modifier: Modifier = Modifier,
 ) {
-    val (_, typography) = LocalAppearance.current
-
-    BasicText(
+    val (colorPalette, typography) = LocalAppearance.current
+    Text(
         text = text,
-        style = typography.xxs.secondary,
-        modifier = modifier
-            .padding(start = 8.dp)
-            .padding(horizontal = 8.dp, vertical = 8.dp)
+        style = typography.xxs.copy(color = colorPalette.textSecondary),
+        modifier = modifier.padding(horizontal = 24.dp, vertical = 10.dp)
     )
 }
 
@@ -416,13 +558,10 @@ fun ImportantSettingsDescription(
     modifier: Modifier = Modifier,
 ) {
     val (colorPalette, typography) = LocalAppearance.current
-
-    BasicText(
+    Text(
         text = text,
-        style = typography.xxs.semiBold.color(colorPalette.red),
-        modifier = modifier
-            .padding(start = 8.dp)
-            .padding(horizontal = 8.dp, vertical = 8.dp)
+        style = typography.xxs.copy(color = colorPalette.red),
+        modifier = modifier.padding(horizontal = 24.dp, vertical = 8.dp)
     )
 }
 
@@ -432,13 +571,10 @@ fun SettingsEntryGroupText(
     modifier: Modifier = Modifier,
 ) {
     val (colorPalette, typography) = LocalAppearance.current
-
-    BasicText(
-        text = title.uppercase(),
-        style = typography.xxs.semiBold.copy(colorPalette.accent),
-        modifier = modifier
-            .padding(start = 8.dp)
-            .padding(horizontal = 8.dp)
+    Text(
+        text = title,
+        style = typography.xs.semiBold.copy(color = colorPalette.accent),
+        modifier = modifier.padding(start = 28.dp, end = 24.dp, top = 16.dp, bottom = 8.dp)
     )
 }
 
@@ -446,8 +582,5 @@ fun SettingsEntryGroupText(
 fun SettingsGroupSpacer(
     modifier: Modifier = Modifier,
 ) {
-    Spacer(
-        modifier = modifier
-            .height(24.dp)
-    )
+    Spacer(modifier = modifier.height(10.dp))
 }

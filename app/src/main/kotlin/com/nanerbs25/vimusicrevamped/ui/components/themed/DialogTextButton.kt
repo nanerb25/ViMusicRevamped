@@ -1,17 +1,16 @@
 package com.nanerbs25.vimusicrevamped.ui.components.themed
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nanerbs25.vimusicrevamped.ui.styling.LocalAppearance
-import com.nanerbs25.vimusicrevamped.utils.color
 import com.nanerbs25.vimusicrevamped.utils.medium
 
 @Composable
@@ -22,21 +21,54 @@ fun DialogTextButton(
     enabled: Boolean = true,
     primary: Boolean = false,
 ) {
-    val (colorPalette, typography) = LocalAppearance.current
+    val appearance = LocalAppearance.current
+    val colorPalette = appearance.colorPalette
+    val labelStyle = appearance.typography.xs.medium
+    val contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp)
 
-    val textColor = when {
-        !enabled -> colorPalette.textDisabled
-        primary -> colorPalette.onAccent
-        else -> colorPalette.text
+    if (primary) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            shape = CircleShape,
+            contentPadding = contentPadding,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colorPalette.accent,
+                contentColor = colorPalette.onAccent,
+                disabledContainerColor = colorPalette.background2.copy(alpha = 0.35f),
+                disabledContentColor = colorPalette.textDisabled
+            ),
+            modifier = modifier
+        ) {
+            Text(
+                text = text,
+                style = labelStyle,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    } else {
+        FilledTonalButton(
+            onClick = onClick,
+            enabled = enabled,
+            shape = CircleShape,
+            contentPadding = contentPadding,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = colorPalette.background2.copy(alpha = 0.5f),
+                contentColor = colorPalette.text,
+                disabledContainerColor = colorPalette.background2.copy(alpha = 0.25f),
+                disabledContentColor = colorPalette.textDisabled
+            ),
+            modifier = modifier
+        ) {
+            Text(
+                text = text,
+                style = labelStyle,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
-
-    BasicText(
-        text = text,
-        style = typography.xs.medium.color(textColor),
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (primary) colorPalette.accent else colorPalette.background2.copy(alpha = 0.5f))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 12.dp)
-    )
 }

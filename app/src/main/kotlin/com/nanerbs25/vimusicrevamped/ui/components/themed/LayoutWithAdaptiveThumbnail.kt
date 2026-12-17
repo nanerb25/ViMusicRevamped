@@ -51,6 +51,7 @@ fun adaptiveThumbnailContent(
         val thumbnailSizePx = thumbnailSizeDp.px
 
         val modifier = Modifier
+            .padding(horizontal = 8.dp)
             .padding(all = 16.dp)
             .size(thumbnailSizeDp)
             .clip(shape ?: thumbnailShape)

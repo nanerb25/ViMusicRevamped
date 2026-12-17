@@ -7,11 +7,27 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 
 const val suggestedMediaItemExtraKey = "isSuggested"
+const val playingFromTypeExtraKey = "playingFromType"
+const val playingFromNameExtraKey = "playingFromName"
 const val playlistTasteSourceBrowseIdExtraKey = "playlistTasteSourceBrowseId"
 const val playlistTasteSourceNameExtraKey = "playlistTasteSourceName"
 const val playlistTastePlayTimePreferencePrefix = "playlistTastePlayTime:"
 const val playlistTasteNamePreferencePrefix = "playlistTasteName:"
 const val playlistTasteSongPlayTimePreferencePrefix = "playlistTasteSongPlayTime:"
+
+fun MediaItem.withPlayingFrom(type: String, name: String?): MediaItem {
+    val existingExtras = mediaMetadata.extras ?: Bundle()
+    val newExtras = Bundle(existingExtras).apply {
+        putString(playingFromTypeExtraKey, type)
+        if (name != null) putString(playingFromNameExtraKey, name)
+    }
+    return buildUpon()
+        .setMediaMetadata(mediaMetadata.buildUpon().setExtras(newExtras).build())
+        .build()
+}
+
+fun List<MediaItem>.withPlayingFrom(type: String, name: String?): List<MediaItem> =
+    map { it.withPlayingFrom(type, name) }
 
 val Player.currentWindow: Timeline.Window?
     get() = if (mediaItemCount == 0) null else currentTimeline.getWindow(currentMediaItemIndex, Timeline.Window())
@@ -46,6 +62,10 @@ fun Player.shuffleQueue() {
 }
 
 fun Player.forcePlay(mediaItem: MediaItem) {
+    val rawType = mediaItem.mediaMetadata.extras?.getString(playingFromTypeExtraKey)?.trim()
+    val isFromHomeSongs = rawType.equals("songs", ignoreCase = true)
+    repeatMode = if (isFromHomeSongs) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+
     setMediaItem(mediaItem, true)
     playWhenReady = true
     prepare()
@@ -53,6 +73,11 @@ fun Player.forcePlay(mediaItem: MediaItem) {
 
 fun Player.forcePlayAtIndex(mediaItems: List<MediaItem>, mediaItemIndex: Int) {
     if (mediaItems.isEmpty()) return
+
+    val targetItem = mediaItems.getOrNull(mediaItemIndex) ?: mediaItems.firstOrNull()
+    val rawType = targetItem?.mediaMetadata?.extras?.getString(playingFromTypeExtraKey)?.trim()
+    val isFromHomeSongs = rawType.equals("songs", ignoreCase = true)
+    repeatMode = if (isFromHomeSongs) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
 
     setMediaItems(mediaItems, mediaItemIndex, C.TIME_UNSET)
     playWhenReady = true

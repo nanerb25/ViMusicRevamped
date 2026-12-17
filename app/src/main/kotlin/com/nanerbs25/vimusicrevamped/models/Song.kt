@@ -1,6 +1,7 @@
 package com.nanerbs25.vimusicrevamped.models
 
 import androidx.compose.runtime.Immutable
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -13,7 +14,11 @@ data class Song(
     val durationText: String?,
     val thumbnailUrl: String?,
     val likedAt: Long? = null,
-    val totalPlayTimeMs: Long = 0
+    val totalPlayTimeMs: Long = 0,
+    @ColumnInfo(defaultValue = "false")
+    val explicit: Boolean = false,
+    @ColumnInfo(defaultValue = "NULL")
+    val downloadedAt: Long? = null
 ) {
     val formattedTotalPlayTime: String
         get() {

@@ -3,64 +3,52 @@ package com.nanerbs25.vimusicrevamped.ui.screens.home
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.with
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
-import it.vfsfitvnm.compose.persist.PersistMapCleanup
-import it.vfsfitvnm.compose.routing.RouteHandler
-import it.vfsfitvnm.compose.routing.Route
-import it.vfsfitvnm.compose.routing.defaultStacking
-import it.vfsfitvnm.compose.routing.defaultStill
-import it.vfsfitvnm.compose.routing.defaultUnstacking
-import it.vfsfitvnm.compose.routing.isStacking
-import it.vfsfitvnm.compose.routing.isUnknown
-import it.vfsfitvnm.compose.routing.isUnstacking
 import com.nanerbs25.vimusicrevamped.Database
-import com.nanerbs25.vimusicrevamped.LocalPlayerAwareWindowInsets
-import com.nanerbs25.vimusicrevamped.R
-import com.nanerbs25.vimusicrevamped.ui.components.NetworkStatusBanner
-import androidx.compose.foundation.layout.Column
+import com.nanerbs25.vimusicrevamped.enums.BuiltInPlaylist
 import com.nanerbs25.vimusicrevamped.models.SearchQuery
 import com.nanerbs25.vimusicrevamped.query
+import com.nanerbs25.vimusicrevamped.ui.components.NetworkStatusBanner
 import com.nanerbs25.vimusicrevamped.ui.components.themed.BottomNavigationState
 import com.nanerbs25.vimusicrevamped.ui.screens.albumRoute
 import com.nanerbs25.vimusicrevamped.ui.screens.artistRoute
 import com.nanerbs25.vimusicrevamped.ui.screens.builtInPlaylistRoute
-import com.nanerbs25.vimusicrevamped.ui.screens.builtinplaylist.BuiltInPlaylistScreen
+import com.nanerbs25.vimusicrevamped.ui.screens.discoverMoodsRoute
+import com.nanerbs25.vimusicrevamped.ui.screens.discoverNewReleasesRoute
 import com.nanerbs25.vimusicrevamped.ui.screens.globalRoutes
 import com.nanerbs25.vimusicrevamped.ui.screens.localPlaylistRoute
-import com.nanerbs25.vimusicrevamped.ui.screens.localplaylist.LocalPlaylistScreen
+import com.nanerbs25.vimusicrevamped.ui.screens.moodRoute
 import com.nanerbs25.vimusicrevamped.ui.screens.playlistRoute
-import com.nanerbs25.vimusicrevamped.ui.screens.search.SearchScreen
 import com.nanerbs25.vimusicrevamped.ui.screens.searchResultRoute
-import com.nanerbs25.vimusicrevamped.ui.screens.searchRoute
 import com.nanerbs25.vimusicrevamped.ui.screens.searchresult.SearchResultScreen
-import com.nanerbs25.vimusicrevamped.ui.screens.settings.SettingsScreen
 import com.nanerbs25.vimusicrevamped.ui.screens.settingsRoute
 import com.nanerbs25.vimusicrevamped.utils.homeScreenTabIndexKey
 import com.nanerbs25.vimusicrevamped.utils.pauseSearchHistoryKey
 import com.nanerbs25.vimusicrevamped.utils.preferences
 import com.nanerbs25.vimusicrevamped.utils.rememberPreference
+import it.vfsfitvnm.compose.persist.PersistMapCleanup
+import it.vfsfitvnm.compose.routing.Route
+import it.vfsfitvnm.compose.routing.RouteHandler
+import it.vfsfitvnm.compose.routing.defaultStill
 
 private data class HomeContentDestination(
     val tabIndex: Int,
@@ -75,7 +63,7 @@ private data class HomeContentDestination(
 @ExperimentalAnimationApi
 @Composable
 fun HomeScreen(
-    onPlaylistUrl: (String) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onPlaylistUrl: (String) -> Unit = {},
     bottomNavigationState: BottomNavigationState,
     modifier: Modifier = Modifier
 ) {
@@ -89,19 +77,24 @@ fun HomeScreen(
     )
     var libraryPage by rememberSaveable { mutableStateOf(0) }
     var isShowingLocalMusic by rememberSaveable { mutableStateOf(false) }
+    var autoOpenDiscoverySearch by rememberSaveable { mutableStateOf(false) }
+    var initialSearchQuery by rememberSaveable { mutableStateOf("") }
+    val openDiscoverySearch: () -> Unit = {
+        onTabChanged(1)
+        autoOpenDiscoverySearch = true
+    }
 
     PersistMapCleanup("home/")
 
     SideEffect {
-        bottomNavigationState.selectedIndex = if (currentRoute == settingsRoute) 3 else tabIndex
+        bottomNavigationState.selectedIndex = tabIndex
         bottomNavigationState.setSelectionHandler { selectedIndex ->
-            when (selectedIndex) {
-                in 0..2 -> {
-                    currentRoute = null
-                    onTabChanged(selectedIndex)
-                    if (selectedIndex != 2) libraryPage = 0
-                }
-                3 -> currentRoute = settingsRoute
+            currentRoute = null
+            onTabChanged(selectedIndex)
+            if (selectedIndex != 3) libraryPage = 0
+            if (selectedIndex != 1) {
+                autoOpenDiscoverySearch = false
+                initialSearchQuery = ""
             }
         }
     }
@@ -111,89 +104,30 @@ fun HomeScreen(
         onRouteChanged = { currentRoute = it },
         modifier = modifier,
         listenToGlobalEmitter = true,
-        transitionSpec = {
-            when {
-                isStacking -> defaultStacking
-                isUnstacking -> defaultUnstacking
-                isUnknown -> when {
-                    initialState.route == searchRoute && targetState.route == searchResultRoute -> defaultStacking
-                    initialState.route == searchResultRoute && targetState.route == searchRoute -> defaultUnstacking
-                    else -> defaultStill
-                }
-
-                else -> defaultStill
-            }
-        }
+        transitionSpec = { defaultStill }
     ) {
         globalRoutes()
-
-        settingsRoute {
-            SettingsScreen()
-        }
-
-        localPlaylistRoute { playlistId ->
-            LocalPlaylistScreen(
-                playlistId = playlistId ?: error("playlistId cannot be null")
-            )
-        }
-
-        builtInPlaylistRoute { builtInPlaylist ->
-            BuiltInPlaylistScreen(
-                builtInPlaylist = builtInPlaylist
-            )
-        }
 
         searchResultRoute { query ->
             SearchResultScreen(
                 query = query,
                 onSearchAgain = {
-                    searchRoute(query)
-                }
-            )
-        }
-
-        searchRoute { initialTextInput ->
-            val context = LocalContext.current
-            SearchScreen(
-                initialTextInput = initialTextInput,
-                onSearch = { query ->
+                    initialSearchQuery = query
+                    onTabChanged(1)
+                    autoOpenDiscoverySearch = true
                     pop()
-                    searchResultRoute(query)
-
-                    if (!context.preferences.getBoolean(pauseSearchHistoryKey, false)) {
-                        query {
-                            Database.insert(SearchQuery(query = query))
-                        }
-                    }
                 },
-                onViewPlaylist = onPlaylistUrl
+                onBack = pop
             )
         }
 
         host {
             val context = LocalContext.current
-            BackHandler(enabled = tabIndex == 2 && libraryPage != 0) { libraryPage = 0 }
-            LaunchedEffect(Unit) {
-                val prefs = context.preferences
-                if (!prefs.getBoolean("homeLibraryTabMigrated", false)) {
-                    val oldIndex = prefs.getInt(homeScreenTabIndexKey, 0)
-                    val migrated = when (oldIndex) {
-                        3, 5 -> 1
-                        4 -> 2
-                        else -> oldIndex.coerceIn(0, 2)
-                    }
-                    if (oldIndex == 3 || oldIndex == 5) isShowingLocalMusic = true
-                    prefs.edit().putInt(homeScreenTabIndexKey, migrated)
-                        .putBoolean("homeLibraryTabMigrated", true).apply()
-                    onTabChanged(migrated)
+            BackHandler(enabled = tabIndex != 0) {
+                if (tabIndex == 3 && libraryPage != 0) {
+                    libraryPage = 0
                 } else {
-                    val savedIndex = prefs.getInt(homeScreenTabIndexKey, 0)
-                    if (savedIndex == 3) {
-                        isShowingLocalMusic = true
-                        onTabChanged(1)
-                    } else if (savedIndex > 3) {
-                        onTabChanged(2)
-                    }
+                    onTabChanged(0)
                 }
             }
             val audioPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -228,61 +162,89 @@ fun HomeScreen(
             Column(
                 modifier = Modifier.fillMaxSize()
             ) {
-                NetworkStatusBanner()
-
                 AnimatedContent(
                     targetState = targetContent,
-                    transitionSpec = { fadeIn(tween(190)) with fadeOut(tween(150)) },
                     modifier = Modifier.weight(1f)
                 ) { destination ->
-                saveableStateHolder.SaveableStateProvider(destination.key) {
-                    when (destination.tabIndex) {
-                        0 -> QuickPicks(
-                            onAlbumClick = { albumRoute(it) },
-                            onArtistClick = { artistRoute(it) },
-                            onPlaylistClick = { playlistRoute(it) },
-                            onSearchClick = { searchRoute("") }
-                        )
+                    saveableStateHolder.SaveableStateProvider(destination.key) {
+                        when (destination.tabIndex) {
+                            0 -> QuickPicks(
+                                onAlbumClick = albumRoute::global,
+                                onArtistClick = artistRoute::global,
+                                onPlaylistClick = playlistRoute::global,
+                                onFavoritesClick = { builtInPlaylistRoute(BuiltInPlaylist.Favorites) },
+                                onSettingsClick = settingsRoute::global,
+                                onSearchClick = openDiscoverySearch
+                            )
 
-                        1 -> if (destination.showingLocalMusic) {
-                            HomeMp3(
-                                hasAudioPermission = canReadAudio,
-                                onRequestAudioPermission = {
-                                    audioPermissionLauncher.launch(audioPermission)
+                            1 -> HomeDiscovery(
+                                onAlbumClick = albumRoute::global,
+                                onPlaylistClick = playlistRoute::global,
+                                onMoodClick = { mood ->
+                                    mood.endpoint.browseId?.takeIf(String::isNotBlank)?.let { browseId ->
+                                        moodRoute.global(browseId, mood.endpoint.params)
+                                    }
                                 },
-                                onSearchClick = { searchRoute("") },
-                                onSelectOnlineSongs = { isShowingLocalMusic = false }
+                                onSearch = { searchQuery ->
+                                    searchResultRoute.global(searchQuery)
+                                    if (!context.preferences.getBoolean(pauseSearchHistoryKey, false)) {
+                                        query {
+                                            Database.insert(SearchQuery(query = searchQuery))
+                                        }
+                                    }
+                                },
+                                onDiscoverMoods = discoverMoodsRoute::global,
+                                onDiscoverNewReleases = discoverNewReleasesRoute::global,
+                                autoOpenSearch = autoOpenDiscoverySearch,
+                                initialQuery = initialSearchQuery,
+                                onSearchOpened = {
+                                    autoOpenDiscoverySearch = false
+                                }
                             )
-                        } else {
-                            HomeSongs(
-                                onSearchClick = { searchRoute("") },
-                                onSelectLocalMusic = openLocalMusic
-                            )
-                        }
 
-                        2 -> when (destination.libraryPage) {
-                            1 -> HomeAlbums(
-                                onAlbumClick = { albumRoute(it.id) },
-                                onSearchClick = { searchRoute("") },
-                                onBack = { libraryPage = 0 }
-                            )
-                            2 -> HomeArtistList(
-                                onArtistClick = { artistRoute(it.id) },
-                                onSearchClick = { searchRoute("") },
-                                onBack = { libraryPage = 0 }
-                            )
-                            else -> HomePlaylists(
-                                onBuiltInPlaylist = { builtInPlaylistRoute(it) },
-                                onPlaylistClick = { localPlaylistRoute(it.id) },
-                                onAlbumsClick = { libraryPage = 1 },
-                                onArtistsClick = { libraryPage = 2 },
-                                onSearchClick = { searchRoute("") }
-                            )
+                            2 -> if (destination.showingLocalMusic) {
+                                HomeMp3(
+                                    hasAudioPermission = canReadAudio,
+                                    onSearchClick = openDiscoverySearch,
+                                    onRequestAudioPermission = {
+                                        audioPermissionLauncher.launch(audioPermission)
+                                    },
+                                    onSelectOnlineSongs = { isShowingLocalMusic = false }
+                                )
+                            } else {
+                                HomeSongs(
+                                    onSearchClick = openDiscoverySearch,
+                                    onSelectLocalMusic = openLocalMusic
+                                )
+                            }
+
+                            3 -> when (destination.libraryPage) {
+                                1 -> HomeAlbums(
+                                    onAlbumClick = { albumRoute.global(it.id) },
+                                    onSearchClick = openDiscoverySearch,
+                                    onBack = { libraryPage = 0 }
+                                )
+                                2 -> HomeArtistList(
+                                    onArtistClick = { artistRoute.global(it.id) },
+                                    onSearchClick = openDiscoverySearch,
+                                    onBack = { libraryPage = 0 }
+                                )
+                                else -> HomePlaylists(
+                                    onBuiltInPlaylist = builtInPlaylistRoute::global,
+                                    onPlaylistClick = { localPlaylistRoute.global(it.id) },
+                                    onAlbumsClick = { libraryPage = 1 },
+                                    onArtistsClick = { libraryPage = 2 },
+                                    onSearchClick = openDiscoverySearch
+                                )
+                            }
                         }
                     }
                 }
+
+                NetworkStatusBanner(
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
-}
 }

@@ -1,6 +1,7 @@
 package com.nanerbs25.vimusicrevamped.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -23,11 +24,12 @@ fun MusicBars(
     color: Color,
     modifier: Modifier = Modifier,
     barWidth: Dp = 4.dp,
-    cornerRadius: Dp = 16.dp
+    cornerRadius: Dp = 16.dp,
+    isPlaying: Boolean = true
 ) {
     val animatablesWithSteps = remember {
         listOf(
-            Animatable(0f) to listOf(
+            Animatable(0.3f) to listOf(
                 0.2f,
                 0.8f,
                 0.1f,
@@ -55,7 +57,7 @@ fun MusicBars(
                 0.3f,
                 0.1f
             ),
-            Animatable(0f) to listOf(
+            Animatable(0.5f) to listOf(
                 0.2f,
                 0.5f,
                 1.0f,
@@ -83,7 +85,7 @@ fun MusicBars(
                 0.4f,
                 0.1f
             ),
-            Animatable(0f) to listOf(
+            Animatable(0.4f) to listOf(
                 0.6f,
                 0.5f,
                 1.0f,
@@ -114,7 +116,16 @@ fun MusicBars(
         )
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) {
+            animatablesWithSteps.forEach { (animatable, _) ->
+                launch {
+                    animatable.animateTo(0.25f, animationSpec = tween(200))
+                }
+            }
+            return@LaunchedEffect
+        }
+
         animatablesWithSteps.forEach { (animatable, steps) ->
             launch {
                 while (true) {

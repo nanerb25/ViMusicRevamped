@@ -1,7 +1,6 @@
 package com.nanerbs25.vimusicrevamped.ui.components.themed
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -28,7 +27,7 @@ fun SecondaryTextButton(
         style = typography.xxs.medium,
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+            .animatedClickable(enabled = enabled, onClick = onClick)
             .background(if (alternative) colorPalette.background0 else colorPalette.primaryButton)
             .padding(all = 8.dp)
             .padding(horizontal = 8.dp)

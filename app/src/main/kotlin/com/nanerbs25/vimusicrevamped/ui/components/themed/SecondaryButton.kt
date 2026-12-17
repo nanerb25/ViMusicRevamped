@@ -3,7 +3,6 @@ package com.nanerbs25.vimusicrevamped.ui.components.themed
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -29,7 +28,7 @@ fun SecondaryButton(
     Box(
         modifier = modifier
             .clip(CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .animatedClickable(enabled = enabled, pressedScale = 0.92f, onClick = onClick)
             .background(colorPalette.primaryButton)
             .size(48.dp)
     ) {

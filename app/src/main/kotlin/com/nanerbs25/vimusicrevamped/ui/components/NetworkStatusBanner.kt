@@ -8,30 +8,44 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.nanerbs25.vimusicrevamped.R
 import com.nanerbs25.vimusicrevamped.ui.styling.LocalAppearance
 import com.nanerbs25.vimusicrevamped.utils.NetworkStatus
-import com.nanerbs25.vimusicrevamped.utils.rememberNetworkStatus
 import com.nanerbs25.vimusicrevamped.utils.color
+import com.nanerbs25.vimusicrevamped.utils.rememberNetworkStatus
 import com.nanerbs25.vimusicrevamped.utils.semiBold
 
 @Composable
 fun NetworkStatusBanner(modifier: Modifier = Modifier) {
     val networkStatus by rememberNetworkStatus()
+    val (colorPalette, typography) = LocalAppearance.current
+
+    val bannerBackgroundColor = if (networkStatus == NetworkStatus.Disconnected) {
+        colorPalette.red
+    } else {
+        colorPalette.accent
+    }
+    val bannerContentColor = if (networkStatus == NetworkStatus.Disconnected) {
+        Color.White
+    } else {
+        colorPalette.onAccent
+    }
 
     AnimatedVisibility(
         visible = networkStatus != NetworkStatus.Connected,
@@ -40,36 +54,28 @@ fun NetworkStatusBanner(modifier: Modifier = Modifier) {
         modifier = modifier
     ) {
         Surface(
-            color = if (networkStatus == NetworkStatus.Disconnected) {
-                MaterialTheme.colorScheme.errorContainer
-            } else {
-                MaterialTheme.colorScheme.tertiaryContainer
-            },
-            shape = RoundedCornerShape(16.dp),
-            tonalElevation = 4.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
+            color = bannerBackgroundColor,
+            shape = RectangleShape,
+            tonalElevation = 0.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
             ) {
                 Image(
                     painter = painterResource(
                         if (networkStatus == NetworkStatus.Disconnected) R.drawable.close else R.drawable.alert_circle
                     ),
                     contentDescription = null,
-                    colorFilter = ColorFilter.tint(
-                        if (networkStatus == NetworkStatus.Disconnected) {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        } else {
-                            MaterialTheme.colorScheme.onTertiaryContainer
-                        }
-                    ),
-                    modifier = Modifier.size(20.dp)
+                    colorFilter = ColorFilter.tint(bannerContentColor),
+                    modifier = Modifier.size(16.dp)
                 )
+
+                Spacer(modifier = Modifier.width(8.dp))
 
                 BasicText(
                     text = when (networkStatus) {
@@ -77,13 +83,7 @@ fun NetworkStatusBanner(modifier: Modifier = Modifier) {
                         NetworkStatus.Slow -> "Slow network connection detected — optimizing quality"
                         else -> ""
                     },
-                    style = LocalAppearance.current.typography.xs.semiBold.color(
-                        if (networkStatus == NetworkStatus.Disconnected) {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        } else {
-                            MaterialTheme.colorScheme.onTertiaryContainer
-                        }
-                    )
+                    style = typography.xs.semiBold.color(bannerContentColor)
                 )
             }
         }

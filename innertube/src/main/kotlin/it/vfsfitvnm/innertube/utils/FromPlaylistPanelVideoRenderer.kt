@@ -3,6 +3,7 @@ package it.vfsfitvnm.innertube.utils
 import it.vfsfitvnm.innertube.Innertube
 import it.vfsfitvnm.innertube.models.PlaylistPanelVideoRenderer
 import it.vfsfitvnm.innertube.models.highestQuality
+import it.vfsfitvnm.innertube.models.isExplicit
 
 fun Innertube.SongItem.Companion.from(renderer: PlaylistPanelVideoRenderer): Innertube.SongItem? {
     return Innertube.SongItem(
@@ -31,6 +32,7 @@ fun Innertube.SongItem.Companion.from(renderer: PlaylistPanelVideoRenderer): Inn
             ?.highestQuality(),
         durationText = renderer
             .lengthText
-            ?.text
+            ?.text,
+        explicit = renderer.badges.isExplicit
     ).takeIf { it.info?.endpoint?.videoId != null }
 }

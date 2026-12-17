@@ -1,5 +1,8 @@
 package it.vfsfitvnm.innertube.requests
 
+import io.ktor.client.call.body
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import it.vfsfitvnm.innertube.Innertube
 import it.vfsfitvnm.innertube.models.BrowseResponse
 import it.vfsfitvnm.innertube.models.MusicCarouselShelfRenderer
@@ -12,9 +15,6 @@ import it.vfsfitvnm.innertube.utils.findSectionByStrapline
 import it.vfsfitvnm.innertube.utils.findSectionByTitle
 import it.vfsfitvnm.innertube.utils.from
 import it.vfsfitvnm.innertube.utils.runCatchingNonCancellable
-import io.ktor.client.call.body
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
 
 suspend fun Innertube.relatedPage(videoId: String) = runCatchingNonCancellable {
     val nextBody = NextBody(videoId = videoId)
@@ -25,13 +25,21 @@ suspend fun Innertube.relatedPage(videoId: String) = runCatchingNonCancellable {
         mask("contents.singleColumnMusicWatchNextResultsRenderer.tabbedRenderer.watchNextTabbedResultsRenderer.tabs.tabRenderer(endpoint,title)")
     }.body<NextResponse>()
 
-    val browseId = nextResponse
+    val tabs = nextResponse
         .contents
         ?.singleColumnMusicWatchNextResultsRenderer
         ?.tabbedRenderer
         ?.watchNextTabbedResultsRenderer
         ?.tabs
-        ?.getOrNull(3)
+        .orEmpty()
+
+    val relatedTab = tabs.firstOrNull { tab ->
+        val renderer = tab.tabRenderer
+        renderer?.title.equals("Related", ignoreCase = true) ||
+            renderer?.endpoint?.browseEndpoint?.browseId?.startsWith("MPTR") == true
+    } ?: tabs.getOrNull(2) ?: tabs.getOrNull(3)
+
+    val browseId = relatedTab
         ?.tabRenderer
         ?.endpoint
         ?.browseEndpoint

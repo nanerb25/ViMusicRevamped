@@ -11,6 +11,7 @@ data class MusicResponsiveListItemRenderer(
     val flexColumns: List<FlexColumn> = emptyList(),
     val thumbnail: ThumbnailRenderer? = null,
     val navigationEndpoint: NavigationEndpoint? = null,
+    val badges: List<Badge>? = null
 ) {
     @Serializable
     data class FlexColumn(

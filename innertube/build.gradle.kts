@@ -1,8 +1,12 @@
-
 plugins {
-    kotlin("jvm")
-    @Suppress("DSL_SCOPE_VIOLATION")
-    alias(libs.plugins.kotlin.serialization)
+    id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.kotlin.plugin.serialization")
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
 }
 
 sourceSets.all {
@@ -20,5 +24,5 @@ dependencies {
     implementation(libs.ktor.client.serialization)
     implementation(libs.ktor.serialization.json)
 
-    testImplementation(testLibs.junit)
+    testImplementation(libs.junit)
 }

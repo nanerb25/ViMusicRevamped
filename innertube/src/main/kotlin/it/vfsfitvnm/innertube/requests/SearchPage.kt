@@ -23,7 +23,7 @@ suspend fun <T : Innertube.Item> Innertube.searchPage(
         applyContext(requestContext)
     }.body<SearchResponse>()
 
-    response
+    val musicShelves = response
         .contents
         ?.tabbedSearchResultsRenderer
         ?.tabs
@@ -31,8 +31,23 @@ suspend fun <T : Innertube.Item> Innertube.searchPage(
         ?.mapNotNull { it.tabRenderer?.content?.sectionListRenderer }
         ?.flatMap { it.contents.orEmpty().asSequence() }
         ?.mapNotNull { it.musicShelfRenderer }
+        ?.toList()
+
+    val allItems = musicShelves
+        ?.flatMap { it.contents.orEmpty() }
+        ?.mapNotNull(fromMusicShelfRendererContent)
+
+    val lastContinuation = musicShelves
         ?.lastOrNull()
-        ?.toItemsPage(fromMusicShelfRendererContent)
+        ?.continuations
+        ?.firstOrNull()
+        ?.nextContinuationData
+        ?.continuation
+
+    Innertube.ItemsPage(
+        items = allItems,
+        continuation = lastContinuation
+    )
 }
 
 suspend fun <T : Innertube.Item> Innertube.searchPage(

@@ -6,24 +6,29 @@ import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import androidx.core.graphics.applyCanvas
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toBitmap
 import coil.imageLoader
 import coil.request.Disposable
 import coil.request.ImageRequest
 import com.nanerbs25.vimusicrevamped.utils.thumbnail
 
-context(Context)
 class BitmapProvider(
-    private val bitmapSize: Int,
+    context: Context,
+    bitmapSize: Int,
     private val colorProvider: (isSystemInDarkMode: Boolean) -> Int
 ) {
+    private val appContext = context.applicationContext
+    private val safeBitmapSize = bitmapSize.coerceAtLeast(1)
+
     var lastUri: Uri? = null
         private set
 
     var lastBitmap: Bitmap? = null
+        private set
+
     private var lastIsSystemInDarkMode = false
-
     private var lastEnqueued: Disposable? = null
-
     private lateinit var defaultBitmap: Bitmap
 
     val bitmap: Bitmap
@@ -40,17 +45,16 @@ class BitmapProvider(
     }
 
     fun setDefaultBitmap(): Boolean {
-        val isSystemInDarkMode = resources.configuration.uiMode and
+        val isSystemInDarkMode = appContext.resources.configuration.uiMode and
                 Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
         if (::defaultBitmap.isInitialized && isSystemInDarkMode == lastIsSystemInDarkMode) return false
 
         lastIsSystemInDarkMode = isSystemInDarkMode
 
-        defaultBitmap =
-            Bitmap.createBitmap(bitmapSize, bitmapSize, Bitmap.Config.ARGB_8888).applyCanvas {
-                drawColor(colorProvider(isSystemInDarkMode))
-            }
+        defaultBitmap = createBitmap(safeBitmapSize, safeBitmapSize).applyCanvas {
+            drawColor(colorProvider(isSystemInDarkMode))
+        }
 
         return lastBitmap == null
     }
@@ -59,22 +63,38 @@ class BitmapProvider(
         if (lastUri == uri) return
 
         lastEnqueued?.dispose()
+        lastEnqueued = null
         lastUri = uri
 
-        lastEnqueued = applicationContext.imageLoader.enqueue(
-            ImageRequest.Builder(applicationContext)
-                .data(uri.thumbnail(bitmapSize))
+        if (uri == null) {
+            lastBitmap = null
+            onDone(bitmap)
+            listener?.invoke(null)
+            return
+        }
+
+        lastEnqueued = appContext.imageLoader.enqueue(
+            ImageRequest.Builder(appContext)
+                .data(uri.thumbnail(safeBitmapSize))
+                .size(safeBitmapSize)
                 .allowHardware(false)
                 .listener(
                     onError = { _, _ ->
+                        if (lastUri != uri) return@listener
                         lastBitmap = null
                         onDone(bitmap)
-                        listener?.invoke(lastBitmap)
+                        listener?.invoke(null)
                     },
                     onSuccess = { _, result ->
-                        lastBitmap = (result.drawable as BitmapDrawable).bitmap
-                        onDone(bitmap)
-                        listener?.invoke(lastBitmap)
+                        if (lastUri != uri) return@listener
+                        val loadedBitmap = (result.drawable as? BitmapDrawable)?.bitmap
+                            ?: result.drawable.toBitmap(
+                                width = safeBitmapSize,
+                                height = safeBitmapSize
+                            )
+                        lastBitmap = loadedBitmap
+                        onDone(loadedBitmap)
+                        listener?.invoke(loadedBitmap)
                     }
                 )
                 .build()

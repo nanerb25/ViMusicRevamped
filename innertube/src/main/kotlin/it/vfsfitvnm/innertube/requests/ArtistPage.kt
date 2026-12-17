@@ -119,6 +119,12 @@ suspend fun Innertube.artistPage(browseId: String): Result<Innertube.ArtistPage>
                 ?.mapNotNull(MusicCarouselShelfRenderer.Content::musicResponsiveListItemRenderer)
                 ?.mapNotNull(Innertube.SongItem::from)
 
+        val subscriberCountText = immersiveHeader
+            ?.subscriptionButton
+            ?.subscribeButtonRenderer
+            ?.subscriberCountText
+            ?.text
+
         val description = immersiveHeader?.description?.text
             ?.takeIf(String::isNotBlank)
             ?: genericHeader?.description?.text?.takeIf(String::isNotBlank)
@@ -134,6 +140,7 @@ suspend fun Innertube.artistPage(browseId: String): Result<Innertube.ArtistPage>
 
         Innertube.ArtistPage(
             name = artistName,
+            subscribersCountText = subscriberCountText,
             description = description,
             thumbnail = thumbnailRenderer
                 ?.musicThumbnailRenderer
@@ -160,7 +167,58 @@ suspend fun Innertube.artistPage(browseId: String): Result<Innertube.ArtistPage>
                     ?.buttonRenderer
                     ?.navigationEndpoint
                     ?.watchEndpoint,
-            songs = songs,
+            songs = run {
+                val moreSongsBrowseId = songsSection
+                    ?.musicShelfRenderer
+                    ?.bottomEndpoint
+                    ?.browseEndpoint
+                    ?.browseId
+                    ?: songsSection
+                        ?.musicCarouselShelfRenderer
+                        ?.header
+                        ?.musicCarouselShelfBasicHeaderRenderer
+                        ?.moreContentButton
+                        ?.buttonRenderer
+                        ?.navigationEndpoint
+                        ?.browseEndpoint
+                        ?.browseId
+
+                val moreSongsParams = songsSection
+                    ?.musicShelfRenderer
+                    ?.bottomEndpoint
+                    ?.browseEndpoint
+                    ?.params
+                    ?: songsSection
+                        ?.musicCarouselShelfRenderer
+                        ?.header
+                        ?.musicCarouselShelfBasicHeaderRenderer
+                        ?.moreContentButton
+                        ?.buttonRenderer
+                        ?.navigationEndpoint
+                        ?.browseEndpoint
+                        ?.params
+
+                if (!moreSongsBrowseId.isNullOrBlank()) {
+                    val expanded = if (moreSongsBrowseId.startsWith("VL") || moreSongsBrowseId.startsWith("OLAK5uy_")) {
+                        playlistPage(browseId = moreSongsBrowseId, params = moreSongsParams)?.getOrNull()?.let { page ->
+                            if (page.songsPage?.continuation != null) {
+                                fetchAllPlaylistSongs(page).items
+                            } else {
+                                page.songsPage?.items
+                            }
+                        }
+                    } else {
+                        itemsPageAll(
+                            browseId = moreSongsBrowseId,
+                            params = moreSongsParams,
+                            fromMusicResponsiveListItemRenderer = { renderer -> Innertube.SongItem.from(renderer) }
+                        )?.getOrNull()?.items
+                    }
+                    expanded?.takeIf { it.isNotEmpty() } ?: songs
+                } else {
+                    songs
+                }
+            },
             songsEndpoint = songsSection
                 ?.musicShelfRenderer
                 ?.bottomEndpoint

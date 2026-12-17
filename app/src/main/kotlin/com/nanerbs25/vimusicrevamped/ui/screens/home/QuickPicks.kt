@@ -1,7 +1,22 @@
 package com.nanerbs25.vimusicrevamped.ui.screens.home
 
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.SharedPreferences
+import com.nanerbs25.vimusicrevamped.utils.withPlayingFrom
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -12,17 +27,18 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,18 +52,24 @@ import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,27 +82,22 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import androidx.media3.common.MediaItem
-import android.content.SharedPreferences
 import coil.compose.AsyncImage
-import com.valentinilk.shimmer.shimmer as shimmerEffect
-import it.vfsfitvnm.compose.persist.persist
-import it.vfsfitvnm.innertube.Innertube
-import it.vfsfitvnm.innertube.models.NavigationEndpoint
-import it.vfsfitvnm.innertube.requests.relatedPage
-import it.vfsfitvnm.innertube.requests.searchPage
-import it.vfsfitvnm.innertube.utils.from
 import com.nanerbs25.vimusicrevamped.Database
 import com.nanerbs25.vimusicrevamped.LocalPlayerAwareWindowInsets
 import com.nanerbs25.vimusicrevamped.LocalPlayerServiceBinder
@@ -91,10 +108,13 @@ import com.nanerbs25.vimusicrevamped.models.Song
 import com.nanerbs25.vimusicrevamped.query
 import com.nanerbs25.vimusicrevamped.ui.components.LocalMenuState
 import com.nanerbs25.vimusicrevamped.ui.components.ShimmerHost
-import com.nanerbs25.vimusicrevamped.ui.components.themed.FloatingActionsContainerWithScrollToTop
-import com.nanerbs25.vimusicrevamped.ui.components.themed.Header
+import com.nanerbs25.vimusicrevamped.ui.components.themed.HeaderIconButton
+import com.nanerbs25.vimusicrevamped.ui.components.themed.HomePageTopBar
 import com.nanerbs25.vimusicrevamped.ui.components.themed.NonQueuedMediaItemMenu
+import com.nanerbs25.vimusicrevamped.ui.components.themed.SectionHeader
 import com.nanerbs25.vimusicrevamped.ui.components.themed.TextPlaceholder
+import com.nanerbs25.vimusicrevamped.ui.components.themed.animatedClickable
+import com.nanerbs25.vimusicrevamped.ui.components.themed.animatedCombinedClickable
 import com.nanerbs25.vimusicrevamped.ui.items.AlbumItem
 import com.nanerbs25.vimusicrevamped.ui.items.AlbumItemPlaceholder
 import com.nanerbs25.vimusicrevamped.ui.items.ArtistItem
@@ -106,12 +126,14 @@ import com.nanerbs25.vimusicrevamped.ui.items.SongItemPlaceholder
 import com.nanerbs25.vimusicrevamped.ui.styling.Dimensions
 import com.nanerbs25.vimusicrevamped.ui.styling.LocalAppearance
 import com.nanerbs25.vimusicrevamped.ui.styling.px
-import com.nanerbs25.vimusicrevamped.ui.styling.shimmer
 import com.nanerbs25.vimusicrevamped.utils.SnapLayoutInfoProvider
+import com.nanerbs25.vimusicrevamped.utils.align
 import com.nanerbs25.vimusicrevamped.utils.asMediaItem
 import com.nanerbs25.vimusicrevamped.utils.asSuggested
-import com.nanerbs25.vimusicrevamped.utils.center
+import com.nanerbs25.vimusicrevamped.utils.bold
+import com.nanerbs25.vimusicrevamped.utils.color
 import com.nanerbs25.vimusicrevamped.utils.forcePlay
+import com.nanerbs25.vimusicrevamped.utils.forcePlayAtIndex
 import com.nanerbs25.vimusicrevamped.utils.isLandscape
 import com.nanerbs25.vimusicrevamped.utils.playlistTasteNamePreferencePrefix
 import com.nanerbs25.vimusicrevamped.utils.playlistTastePlayTimePreferencePrefix
@@ -120,15 +142,30 @@ import com.nanerbs25.vimusicrevamped.utils.preferences
 import com.nanerbs25.vimusicrevamped.utils.secondary
 import com.nanerbs25.vimusicrevamped.utils.semiBold
 import com.nanerbs25.vimusicrevamped.utils.thumbnail
-import kotlinx.coroutines.Dispatchers
+import com.nanerbs25.vimusicrevamped.utils.toast
+import it.vfsfitvnm.compose.persist.persist
+import it.vfsfitvnm.innertube.Innertube
+import it.vfsfitvnm.innertube.models.NavigationEndpoint
+import it.vfsfitvnm.innertube.models.Thumbnail
+import it.vfsfitvnm.innertube.requests.song
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private data class SpotifyShortcutTile(
+    val key: String,
+    val title: String,
+    val thumbnailUrl: String? = null,
+    val isLikedSongs: Boolean = false,
+    val showPlayIcon: Boolean = false,
+    val onClick: () -> Unit
+)
+
+@SuppressLint("UnusedBoxWithConstraintsScope")
 @ExperimentalFoundationApi
 @ExperimentalAnimationApi
 @Composable
@@ -136,7 +173,9 @@ fun QuickPicks(
     onAlbumClick: (String) -> Unit,
     onArtistClick: (String) -> Unit,
     onPlaylistClick: (String) -> Unit,
-    onSearchClick: () -> Unit,
+    onFavoritesClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
+    onSearchClick: () -> Unit = {},
 ) {
     val (colorPalette, typography) = LocalAppearance.current
     val context = LocalContext.current
@@ -144,37 +183,43 @@ fun QuickPicks(
     val menuState = LocalMenuState.current
     val windowInsets = LocalPlayerAwareWindowInsets.current
     val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
 
     var mostPlayed by persist<List<Song>?>("home/mostPlayed")
     var recentlyPlayed by persist<List<Song>?>("home/recentlyPlayed")
-    var relatedPageResult by persist<Result<Innertube.RelatedPage?>?>(tag = "home/relatedPageResult")
+    var topAlbums by persist<List<Album>?>("home/topAlbums")
+    var topPlaylists by persist<List<PlaylistPreview>?>("home/topPlaylists")
+    var knownDurations by persist(
+        tag = "home/knownDurations",
+        initialValue = emptyMap<String, String>()
+    )
+    var fetchedDurations by persist(
+        tag = "home/fetchedDurations",
+        initialValue = emptyMap<String, String>()
+    )
+    var relatedPageResult by remember {
+        mutableStateOf<Result<Innertube.RelatedPage?>?>(
+            loadRelatedPageFromDisk(context)?.let { Result.success(it) }
+        )
+    }
     var seedSignature by persist<List<String>?>("home/relatedSeedSignature")
     var lastRefreshEpoch by persist<Int?>("home/lastRefreshEpoch")
-    var speedDialSongs by persist<List<SpeedDialSong>?>("home/speedDialSongs")
 
-    LaunchedEffect(mostPlayed, recentlyPlayed, relatedPageResult) {
-        val playedEntries = (mostPlayed.orEmpty() + recentlyPlayed.orEmpty())
-            .distinctBy(Song::id)
-            .map(Song::asSpeedDialSong)
-        val frequentEntries = playedEntries.take(6)
-        val frequentIds = frequentEntries.mapTo(mutableSetOf()) { it.mediaItem.mediaId }
-        val relatedEntries = relatedPageResult?.getOrNull()?.songs.orEmpty()
-            .map(Innertube.SongItem::asSpeedDialSong)
-            .filterNot { it.mediaItem.mediaId in frequentIds }
-
-        speedDialSongs = (frequentEntries + relatedEntries + playedEntries.drop(6))
-            .distinctBy { it.mediaItem.mediaId }
-            .take(27)
-    }
-
-    var refreshTrigger by remember { mutableStateOf(0) }
+    var refreshTrigger by remember { mutableIntStateOf(0) }
     var isRefreshing by remember { mutableStateOf(false) }
-    var playlistTasteRevision by remember { mutableStateOf(0) }
+    var playlistTasteRevision by remember { mutableIntStateOf(0) }
+    var expandDailyDiscoveries by rememberSaveable { mutableStateOf(false) }
+
+    val accentContentColor = remember(colorPalette.accent) {
+        if (colorPalette.accent.luminance() > 0.5f) Color(0xFF121212) else Color.White
+    }
 
     DisposableEffect(context) {
         val preferences = context.preferences
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key?.startsWith(playlistTastePlayTimePreferencePrefix) == true) {
+            if (key?.startsWith(playlistTastePlayTimePreferencePrefix) == true ||
+                key?.startsWith(playlistTasteSongPlayTimePreferencePrefix) == true
+            ) {
                 playlistTasteRevision++
             }
         }
@@ -182,18 +227,14 @@ fun QuickPicks(
         onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    // Use plain float state for drag position — read/write directly in scroll callbacks
-    // without launching coroutines on every frame, then use Animatable only for spring-backs.
-    var pullOffsetRaw by remember { mutableStateOf(0f) }
+    var pullOffsetRaw by remember { mutableFloatStateOf(0f) }
     val pullOffsetAnim = remember { Animatable(0f) }
-    // The visible offset is the raw drag value (or animated spring-back)
     val pullOffsetPx = if (pullOffsetAnim.isRunning) pullOffsetAnim.value else pullOffsetRaw
     val refreshThresholdPx = with(density) { 72.dp.toPx() }
     val maxPullPx = with(density) { 120.dp.toPx() }
 
     val scrollState = rememberScrollState()
     val quickPicksLazyGridState = rememberLazyGridState()
-    val speedDialLazyListState = rememberLazyListState()
 
     LaunchedEffect(refreshTrigger, playlistTasteRevision) {
         val forceRefresh = refreshTrigger > 0
@@ -206,6 +247,25 @@ fun QuickPicks(
                 Database.songsByRowIdDesc().distinctUntilChanged(),
                 Database.artistsByRowIdDesc().distinctUntilChanged()
             ) { played, recentPlayed, favorites, recentLibrary, bookmarkedArtists ->
+                val durations = buildMap {
+                    recentLibrary.forEach { song ->
+                        song.durationText?.takeIf { it.isNotBlank() && it != "0:00" }?.let {
+                            put(song.id, it)
+                        }
+                    }
+                    played.forEach { song ->
+                        song.durationText?.takeIf { it.isNotBlank() && it != "0:00" }?.let {
+                            putIfAbsent(song.id, it)
+                        }
+                    }
+                    favorites.forEach { song ->
+                        song.durationText?.takeIf { it.isNotBlank() && it != "0:00" }?.let {
+                            putIfAbsent(song.id, it)
+                        }
+                    }
+                }
+                knownDurations = durations
+
                 ListeningTasteProfile(
                     mostPlayed = played,
                     recentlyPlayed = recentPlayed,
@@ -253,6 +313,9 @@ fun QuickPicks(
 
                 mostPlayed = profile.mostPlayed
                 recentlyPlayed = profile.recentlyPlayed
+                topAlbums = profile.mostListenedAlbums
+                topPlaylists = profile.mostListenedPlaylists
+
                 val dailyEpoch = (System.currentTimeMillis() / 86_400_000L).toInt()
                 val seeds = selectTasteSeeds(profile, refreshTrigger + dailyEpoch)
                 val profileSignature = buildList {
@@ -276,13 +339,17 @@ fun QuickPicks(
                     })
                 }
                 val shouldFetch = relatedPageResult == null ||
-                    relatedPageResult?.isFailure == true ||
-                    seedSignature != profileSignature ||
-                    (forceRefresh && !handledManualRefresh && lastRefreshEpoch != refreshTrigger)
+                        relatedPageResult?.isFailure == true ||
+                        seedSignature != profileSignature ||
+                        (forceRefresh && !handledManualRefresh && lastRefreshEpoch != refreshTrigger)
 
                 if (shouldFetch) {
                     seedSignature = profileSignature
-                    relatedPageResult = fetchPersonalizedRelatedPage(seeds, profile)
+                    val freshResult = fetchPersonalizedRelatedPage(seeds, profile)
+                    relatedPageResult = freshResult
+                    freshResult.getOrNull()?.let { freshPage ->
+                        saveRelatedPageToDisk(context, freshPage)
+                    }
                     lastRefreshEpoch = refreshTrigger
                     if (forceRefresh && !handledManualRefresh) {
                         handledManualRefresh = true
@@ -298,10 +365,12 @@ fun QuickPicks(
                 }
             }
         } finally {
-            if (isRefreshing) {
-                isRefreshing = false
-                pullOffsetRaw = 0f
-                pullOffsetAnim.animateTo(0f, tween(220))
+            withContext(NonCancellable) {
+                if (isRefreshing || pullOffsetRaw > 0f || pullOffsetAnim.value > 0f) {
+                    isRefreshing = false
+                    pullOffsetRaw = 0f
+                    pullOffsetAnim.snapTo(0f)
+                }
             }
         }
     }
@@ -309,7 +378,7 @@ fun QuickPicks(
     val pullToRefreshConnection = remember(scrollState) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (!isRefreshing && source == NestedScrollSource.Drag && available.y < 0f && pullOffsetRaw > 0f) {
+                if (!isRefreshing && source == NestedScrollSource.UserInput && available.y < 0f && pullOffsetRaw > 0f) {
                     val consumed = maxOf(available.y, -pullOffsetRaw)
                     pullOffsetRaw = (pullOffsetRaw + consumed).coerceAtLeast(0f)
                     return Offset(0f, consumed)
@@ -322,8 +391,7 @@ fun QuickPicks(
                 available: Offset,
                 source: NestedScrollSource
             ): Offset {
-                if (!isRefreshing && source == NestedScrollSource.Drag && available.y > 0f && scrollState.value == 0) {
-                    // Apply rubber-band resistance: progressively harder to pull
+                if (!isRefreshing && source == NestedScrollSource.UserInput && available.y > 0f && scrollState.value == 0) {
                     val resistance = 1f - (pullOffsetRaw / maxPullPx).coerceIn(0f, 0.85f)
                     val delta = available.y * 0.5f * resistance
                     pullOffsetRaw = (pullOffsetRaw + delta).coerceIn(0f, maxPullPx)
@@ -337,11 +405,9 @@ fun QuickPicks(
                     if (pullOffsetRaw >= refreshThresholdPx) {
                         isRefreshing = true
                         refreshTrigger++
-                        // Snap to hold position
                         pullOffsetRaw = refreshThresholdPx
                         pullOffsetAnim.snapTo(refreshThresholdPx)
                     } else {
-                        // Spring back to 0
                         pullOffsetAnim.snapTo(pullOffsetRaw)
                         pullOffsetRaw = 0f
                         pullOffsetAnim.animateTo(0f, tween(220))
@@ -353,21 +419,96 @@ fun QuickPicks(
     }
 
     val trending = mostPlayed?.firstOrNull() ?: recentlyPlayed?.firstOrNull()
+    val related = relatedPageResult?.getOrNull()
+
+    val deduplicatedRelatedSongs = remember(related?.songs, trending?.id) {
+        related?.songs.orEmpty()
+            .filterNot { it.key == trending?.id }
+            .distinctBy { it.key }
+    }
+
+    val quickPickCount = remember(deduplicatedRelatedSongs, trending?.id) {
+        val maxGridCount = if (trending == null) 20 else 19
+        if (deduplicatedRelatedSongs.size in 7..maxGridCount) {
+            (deduplicatedRelatedSongs.size - 5).coerceAtLeast(4)
+        } else {
+            maxGridCount
+        }
+    }
+
+    val quickPickSongs = remember(deduplicatedRelatedSongs, quickPickCount) {
+        deduplicatedRelatedSongs.take(quickPickCount)
+    }
+
+    val dailyDiscoverSongs = remember(deduplicatedRelatedSongs, quickPickSongs) {
+        val alreadyShown = quickPickSongs.mapTo(mutableSetOf(), Innertube.SongItem::key)
+        val remaining = deduplicatedRelatedSongs.filterNot { it.key in alreadyShown }
+        if (remaining.isNotEmpty()) {
+            remaining.take(12)
+        } else {
+            deduplicatedRelatedSongs.takeLast(minOf(6, deduplicatedRelatedSongs.size))
+        }
+    }
+
+    val resolvedDurations = remember(knownDurations, fetchedDurations) {
+        fetchedDurations + knownDurations
+    }
+
+    LaunchedEffect(quickPickSongs, dailyDiscoverSongs, knownDurations) {
+        val missingIds = (quickPickSongs + dailyDiscoverSongs)
+            .asSequence()
+            .filter { it.durationText.isNullOrBlank() || it.durationText == "0:00" }
+            .map { it.key }
+            .filter { it.isNotBlank() && it !in knownDurations && it !in fetchedDurations }
+            .distinct()
+            .take(32)
+            .toList()
+
+        if (missingIds.isEmpty()) return@LaunchedEffect
+
+        missingIds.chunked(4).forEach { batch ->
+            val resolvedBatch = coroutineScope {
+                batch.map { videoId ->
+                    async {
+                        val duration = Innertube.song(videoId)
+                            ?.getOrNull()
+                            ?.durationText
+                            ?.trim()
+                            ?.takeIf { it.isNotBlank() && it != "0:00" }
+                        if (duration != null) videoId to duration else null
+                    }
+                }.awaitAll().filterNotNull().toMap()
+            }
+            if (resolvedBatch.isNotEmpty()) {
+                fetchedDurations += resolvedBatch
+            }
+        }
+    }
+
+    val jumpBackInSongs = remember(mostPlayed, recentlyPlayed) {
+        buildList {
+            mostPlayed.orEmpty().take(6).forEach { add(it) }
+            recentlyPlayed.orEmpty().take(6).forEach { recent ->
+                if (none { it.id == recent.id }) add(recent)
+            }
+        }.take(10)
+    }
 
     val songThumbnailSizeDp = Dimensions.thumbnails.song
     val songThumbnailSizePx = songThumbnailSizeDp.px
-    val albumThumbnailSizeDp = 108.dp
+    val albumThumbnailSizeDp = 128.dp
     val albumThumbnailSizePx = albumThumbnailSizeDp.px
-    val artistThumbnailSizeDp = 92.dp
+    val artistThumbnailSizeDp = 104.dp
     val artistThumbnailSizePx = artistThumbnailSizeDp.px
-    val playlistThumbnailSizeDp = 108.dp
+    val playlistThumbnailSizeDp = 128.dp
     val playlistThumbnailSizePx = playlistThumbnailSizeDp.px
 
     val endPaddingValues = windowInsets.only(WindowInsetsSides.End).asPaddingValues()
+    val endInsetDp = endPaddingValues.calculateEndPadding(layoutDirection)
 
     val sectionTextModifier = Modifier
         .padding(horizontal = 16.dp)
-        .padding(top = 24.dp, bottom = 8.dp)
+        .padding(top = 20.dp, bottom = 8.dp)
         .padding(endPaddingValues)
 
     val topInset = windowInsets.only(WindowInsetsSides.Top)
@@ -394,10 +535,6 @@ fun QuickPicks(
             )
         }
 
-        val speedDialSnapLayoutInfoProvider = remember(speedDialLazyListState) {
-            SnapLayoutInfoProvider(speedDialLazyListState)
-        }
-
         val itemInHorizontalGridWidth = maxWidth * quickPicksLazyGridItemWidthFactor
 
         Column(
@@ -410,78 +547,208 @@ fun QuickPicks(
                         .asPaddingValues()
                 )
         ) {
-            Spacer(modifier = Modifier.height(topInset + Dimensions.headerHeight))
+            Spacer(modifier = Modifier.height(topInset + Dimensions.headerHeight + 8.dp))
 
-            BasicText(
-                text = "Speed Dial",
-                style = typography.m.semiBold,
-                modifier = sectionTextModifier
-            )
+            // Spotify 2x4 Quick-Access Shortcut Grid
+            val shortcutTiles = remember(
+                topAlbums,
+                topPlaylists,
+                jumpBackInSongs,
+                related,
+                onFavoritesClick
+            ) {
+                val radioPool = related?.songs.orEmpty()
+                val maxLibraryTiles = if (radioPool.isNotEmpty()) 7 else 8
 
-            val isInitialLoading = relatedPageResult == null
-            val speedDialSongsList = speedDialSongs.orEmpty()
-            val speedDialPageCount = when {
-                isInitialLoading -> 3
-                speedDialSongsList.isNotEmpty() -> ((speedDialSongsList.size + 8) / 9).coerceIn(1, 3)
-                else -> 1
-            }
-            val speedDialPageHeight = 112.dp * 3 + 12.dp * 2 + 16.dp
-
-            LazyRow(
-                state = speedDialLazyListState,
-                flingBehavior = rememberSnapFlingBehavior(speedDialSnapLayoutInfoProvider),
-                contentPadding = endPaddingValues,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .height(speedDialPageHeight)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        androidx.compose.ui.graphics.lerp(
-                            colorPalette.background0,
-                            colorPalette.background1,
-                            0.55f
+                val baseTiles = buildList {
+                    add(
+                        SpotifyShortcutTile(
+                            key = "shortcut_liked",
+                            title = "Liked Songs",
+                            isLikedSongs = true,
+                            onClick = onFavoritesClick
                         )
                     )
-            ) {
-                items(items = (0 until speedDialPageCount).toList(), key = { it }) { pageIndex ->
-                    val pageSongs = speedDialSongs.orEmpty().drop(pageIndex * 9).take(9)
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+
+                    topPlaylists.orEmpty()
+                        .filter { !it.playlist.browseId.isNullOrBlank() }
+                        .take(2)
+                        .forEach { preview ->
+                            val browseId = preview.playlist.browseId.orEmpty()
+                            add(
+                                SpotifyShortcutTile(
+                                    key = "shortcut_pl_${preview.playlist.id}",
+                                    title = preview.playlist.name,
+                                    thumbnailUrl = null,
+                                    onClick = { onPlaylistClick(browseId) }
+                                )
+                            )
+                        }
+
+                    topAlbums.orEmpty()
+                        .filter { it.id.isNotBlank() && !it.title.isNullOrBlank() }
+                        .take(2)
+                        .forEach { album ->
+                            add(
+                                SpotifyShortcutTile(
+                                    key = "shortcut_alb_${album.id}",
+                                    title = album.title.orEmpty(),
+                                    thumbnailUrl = album.thumbnailUrl,
+                                    onClick = { onAlbumClick(album.id) }
+                                )
+                            )
+                        }
+
+                    jumpBackInSongs.take(4).forEach { song ->
+                        if (none { it.title.equals(song.title, ignoreCase = true) }) {
+                            add(
+                                SpotifyShortcutTile(
+                                    key = "shortcut_song_${song.id}",
+                                    title = song.title,
+                                    thumbnailUrl = song.thumbnailUrl,
+                                    onClick = {
+                                        binder?.stopRadio()
+                                        binder?.player?.forcePlay(song.asMediaItem)
+                                        binder?.setupRadio(
+                                            NavigationEndpoint.Endpoint.Watch(videoId = song.id)
+                                        )
+                                    }
+                                )
+                            )
+                        }
+                    }
+                }.take(maxLibraryTiles)
+
+                if (radioPool.isNotEmpty()) {
+                    baseTiles + SpotifyShortcutTile(
+                        key = "shortcut_daily_radio",
+                        title = "Daily Radio",
+                        thumbnailUrl = radioPool.firstOrNull()?.thumbnail?.url,
+                        showPlayIcon = true,
+                        onClick = {
+                            val queue = radioPool.shuffled()
+                                .take(20)
+                                .map { it.asMediaItem.asSuggested().withPlayingFrom("daily_radio", "Daily Radio") }
+                            if (queue.isNotEmpty()) {
+                                binder?.stopRadio()
+                                binder?.player?.forcePlayAtIndex(queue, 0)
+                                context.toast("Playing Daily Radio")
+                            }
+                        }
+                    )
+                } else {
+                    baseTiles
+                }
+            }
+
+            if (shortcutTiles.isNotEmpty()) {
+                SpotifyShortcutGrid(
+                    tiles = shortcutTiles,
+                    accentColor = colorPalette.accent,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .padding(endPaddingValues)
+                )
+            }
+
+            related?.let { page ->
+                val uniqueAlbums = remember(page.albums) {
+                    page.albums.orEmpty().distinctBy { it.key }
+                }
+                val uniqueArtists = remember(page.artists) {
+                    page.artists.orEmpty().distinctBy { it.key }
+                }
+                val uniquePlaylists = remember(page.playlists) {
+                    page.playlists.orEmpty().distinctBy { it.key }
+                }
+
+                // 1. Quick Picks
+                if (trending != null || quickPickSongs.isNotEmpty()) {
+                    SectionHeader(
+                        title = "Quick picks",
+                        actionLabel = "Play all",
+                        onAction = {
+                            val queue = buildList {
+                                trending?.let { add(it.asMediaItem.asSuggested()) }
+                                addAll(quickPickSongs.map { it.asMediaItem.asSuggested() })
+                            }.distinctBy { it.mediaId }
+                            if (queue.isNotEmpty()) {
+                                binder?.stopRadio()
+                                binder?.player?.forcePlayAtIndex(queue, 0)
+                            }
+                        }
+                    )
+
+                    LazyHorizontalGrid(
+                        state = quickPicksLazyGridState,
+                        rows = GridCells.Fixed(4),
+                        flingBehavior = rememberSnapFlingBehavior(snapLayoutInfoProvider),
+                        contentPadding = endPaddingValues,
                         modifier = Modifier
-                            .fillParentMaxWidth()
-                            .height(speedDialPageHeight)
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .fillMaxWidth()
+                            .height((songThumbnailSizeDp + Dimensions.itemsVerticalPadding * 2) * 4)
                     ) {
-                        repeat(3) { rowIndex ->
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                repeat(3) { columnIndex ->
-                                    val song = pageSongs.getOrNull(rowIndex * 3 + columnIndex)
-                                    if (song == null) {
-                                        if (isInitialLoading) {
+                        trending?.let { song ->
+                            item(key = "trending_${song.id}") {
+                                SongItem(
+                                    song = song,
+                                    thumbnailSizePx = songThumbnailSizePx,
+                                    thumbnailSizeDp = songThumbnailSizeDp,
+                                    itemInfoSpacing = 2.dp,
+                                    trailingContent = {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Image(
+                                                painter = painterResource(R.drawable.star),
+                                                contentDescription = null,
+                                                colorFilter = ColorFilter.tint(colorPalette.accent),
+                                                modifier = Modifier.size(16.dp)
+                                            )
                                             Box(
+                                                contentAlignment = Alignment.Center,
                                                 modifier = Modifier
-                                                    .weight(1f)
-                                                    .height(112.dp)
-                                                    .shimmerEffect()
-                                                    .background(colorPalette.shimmer, RoundedCornerShape(12.dp))
-                                            )
-                                        } else {
-                                            Spacer(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .height(112.dp)
-                                            )
+                                                    .size(32.dp)
+                                                    .clip(CircleShape)
+                                                    .animatedClickable {
+                                                        menuState.display {
+                                                            NonQueuedMediaItemMenu(
+                                                                onDismiss = menuState::hide,
+                                                                mediaItem = song.asMediaItem,
+                                                                onRemoveFromQuickPicks = {
+                                                                    query { Database.clearEventsFor(song.id) }
+                                                                }
+                                                            )
+                                                        }
+                                                    }
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ellipsis_horizontal),
+                                                    contentDescription = "Options",
+                                                    tint = colorPalette.textSecondary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
                                         }
-                                    } else {
-                                        SpeedDialSongTile(
-                                            song = song,
-                                            modifier = Modifier.weight(1f),
+                                    },
+                                    modifier = Modifier
+                                        .animatedCombinedClickable(
+                                            onLongClick = {
+                                                menuState.display {
+                                                    NonQueuedMediaItemMenu(
+                                                        onDismiss = menuState::hide,
+                                                        mediaItem = song.asMediaItem,
+                                                        onRemoveFromQuickPicks = {
+                                                            query {
+                                                                Database.clearEventsFor(song.id)
+                                                            }
+                                                        }
+                                                    )
+                                                }
+                                            },
                                             onClick = {
-                                                val mediaItem = song.mediaItem.asSuggested()
+                                                val mediaItem = song.asMediaItem.asSuggested()
                                                 binder?.stopRadio()
                                                 binder?.player?.forcePlay(mediaItem)
                                                 binder?.setupRadio(
@@ -489,163 +756,47 @@ fun QuickPicks(
                                                 )
                                             }
                                         )
-                                    }
-                                }
+                                        .animateItem()
+                                        .width(itemInHorizontalGridWidth)
+                                )
                             }
                         }
-                    }
-                }
-            }
 
-            val currentSpeedDialPage = speedDialLazyListState.firstVisibleItemIndex
-                .coerceIn(0, speedDialPageCount - 1)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp, bottom = 4.dp)
-            ) {
-                repeat(speedDialPageCount) { page ->
-                    Box(
-                        modifier = Modifier
-                            .size(
-                                width = if (page == currentSpeedDialPage) 16.dp else 6.dp,
-                                height = 6.dp
-                            )
-                            .clip(CircleShape)
-                            .background(
-                                if (page == currentSpeedDialPage) colorPalette.accent
-                                else colorPalette.textDisabled.copy(alpha = 0.55f)
-                            )
-                    )
-                }
-            }
-
-            BasicText(
-                text = "Trending songs for you",
-                style = typography.m.semiBold,
-                modifier = sectionTextModifier
-            )
-
-            relatedPageResult?.getOrNull()?.let { related ->
-                val quickPickSongs = remember(related.songs, trending?.id) {
-                    related.songs.orEmpty()
-                        .filterNot { it.key == trending?.id }
-                        .take(if (trending == null) 20 else 19)
-                }
-                val dailyDiscoverSongs = remember(related.songs, quickPickSongs, trending?.id) {
-                    val alreadyShown = quickPickSongs.mapTo(mutableSetOf(), Innertube.SongItem::key)
-                    related.songs.orEmpty()
-                        .filterNot { it.key == trending?.id || it.key in alreadyShown }
-                        .take(12)
-                }
-
-                LazyHorizontalGrid(
-                    state = quickPicksLazyGridState,
-                    rows = GridCells.Fixed(4),
-                    flingBehavior = rememberSnapFlingBehavior(snapLayoutInfoProvider),
-                    contentPadding = endPaddingValues,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height((songThumbnailSizeDp + Dimensions.itemsVerticalPadding * 2) * 4)
-                ) {
-                    trending?.let { song ->
-                        item(key = "trending_${song.id}") {
-                            SongItem(
-                                song = song,
-                                thumbnailSizePx = songThumbnailSizePx,
-                                thumbnailSizeDp = songThumbnailSizeDp,
-                                trailingContent = {
-                                    Image(
-                                        painter = painterResource(R.drawable.star),
-                                        contentDescription = null,
-                                        colorFilter = ColorFilter.tint(colorPalette.accent),
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                    )
-                                },
-                                modifier = Modifier
-                                    .combinedClickable(
-                                        onLongClick = {
-                                            menuState.display {
-                                                NonQueuedMediaItemMenu(
-                                                    onDismiss = menuState::hide,
-                                                    mediaItem = song.asMediaItem,
-                                                    onRemoveFromQuickPicks = {
-                                                        query {
-                                                            Database.clearEventsFor(song.id)
-                                                        }
-                                                    }
-                                                )
-                                            }
-                                        },
-                                        onClick = {
-                                            val mediaItem = song.asMediaItem.asSuggested()
-                                            binder?.stopRadio()
-                                            binder?.player?.forcePlay(mediaItem)
-                                            binder?.setupRadio(
-                                                NavigationEndpoint.Endpoint.Watch(videoId = mediaItem.mediaId)
-                                            )
-                                        }
-                                    )
-                                    .animateItemPlacement()
-                                    .width(itemInHorizontalGridWidth)
-                            )
-                        }
-                    }
-
-                    items(
-                        items = quickPickSongs,
-                        key = Innertube.SongItem::key
-                    ) { song ->
-                        SongItem(
-                            song = song,
-                            thumbnailSizePx = songThumbnailSizePx,
-                            thumbnailSizeDp = songThumbnailSizeDp,
-                            modifier = Modifier
-                                .combinedClickable(
-                                    onLongClick = {
-                                        menuState.display {
-                                            NonQueuedMediaItemMenu(
-                                                onDismiss = menuState::hide,
-                                                mediaItem = song.asMediaItem
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        val mediaItem = song.asMediaItem.asSuggested()
-                                        binder?.stopRadio()
-                                        binder?.player?.forcePlay(mediaItem)
-                                        binder?.setupRadio(
-                                            NavigationEndpoint.Endpoint.Watch(videoId = mediaItem.mediaId)
-                                        )
-                                    }
-                                )
-                                .animateItemPlacement()
-                                .width(itemInHorizontalGridWidth)
-                        )
-                    }
-                }
-
-                if (dailyDiscoverSongs.isNotEmpty()) {
-                    BasicText(
-                        text = "Your Daily Discover",
-                        style = typography.m.semiBold,
-                        modifier = sectionTextModifier
-                    )
-
-                    LazyRow(contentPadding = endPaddingValues) {
                         items(
-                            items = dailyDiscoverSongs,
-                            key = Innertube.SongItem::key
+                            items = quickPickSongs.distinctBy { it.key },
+                            key = { "qp_${it.key}" }
                         ) { song ->
                             SongItem(
                                 song = song,
                                 thumbnailSizePx = songThumbnailSizePx,
                                 thumbnailSizeDp = songThumbnailSizeDp,
+                                itemInfoSpacing = 2.dp,
+                                durationText = song.durationText ?: resolvedDurations[song.key],
+                                trailingContent = {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .animatedClickable {
+                                                menuState.display {
+                                                    NonQueuedMediaItemMenu(
+                                                        onDismiss = menuState::hide,
+                                                        mediaItem = song.asMediaItem
+                                                    )
+                                                }
+                                            }
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ellipsis_horizontal),
+                                            contentDescription = "Options",
+                                            tint = colorPalette.textSecondary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                },
                                 modifier = Modifier
-                                    .combinedClickable(
+                                    .animatedCombinedClickable(
                                         onLongClick = {
                                             menuState.display {
                                                 NonQueuedMediaItemMenu(
@@ -663,23 +814,114 @@ fun QuickPicks(
                                             )
                                         }
                                     )
+                                    .animateItem()
                                     .width(itemInHorizontalGridWidth)
                             )
                         }
                     }
                 }
 
-                related.albums?.let { albums ->
-                    BasicText(
-                        text = "Albums for you",
-                        style = typography.m.semiBold,
-                        modifier = sectionTextModifier
+                // 2. Your Daily Discoveries
+                if (dailyDiscoverSongs.isNotEmpty()) {
+                    SectionHeader(title = "Your daily discoveries")
+
+                    SpotifyDailyDiscoveriesCard(
+                        songs = dailyDiscoverSongs,
+                        knownDurations = resolvedDurations,
+                        expanded = expandDailyDiscoveries,
+                        onToggleExpand = { expandDailyDiscoveries = !expandDailyDiscoveries },
+                        songThumbnailSizeDp = songThumbnailSizeDp,
+                        songThumbnailSizePx = songThumbnailSizePx,
+                        accentContentColor = accentContentColor,
+                        onPlayAll = { shuffled ->
+                            val ordered = if (shuffled) dailyDiscoverSongs.shuffled() else dailyDiscoverSongs
+                            val queue = ordered.map { it.asMediaItem.asSuggested().withPlayingFrom("daily_mix", "Daily Mix") }
+                            if (queue.isNotEmpty()) {
+                                binder?.stopRadio()
+                                binder?.player?.forcePlayAtIndex(queue, 0)
+                            }
+                        },
+                        onSongClick = { song ->
+                            val mediaItem = song.asMediaItem.asSuggested().withPlayingFrom("daily_mix", "Daily Mix")
+                            binder?.stopRadio()
+                            binder?.player?.forcePlay(mediaItem)
+                            binder?.setupRadio(
+                                NavigationEndpoint.Endpoint.Watch(videoId = mediaItem.mediaId)
+                            )
+                        },
+                        onSongOptions = { song ->
+                            menuState.display {
+                                NonQueuedMediaItemMenu(
+                                    onDismiss = menuState::hide,
+                                    mediaItem = song.asMediaItem
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .padding(endPaddingValues)
+                    )
+                }
+
+                // 3. Jump Back In
+                if (jumpBackInSongs.isNotEmpty()) {
+                    SectionHeader(
+                        title = "Jump back in",
+                        actionLabel = "Play all",
+                        onAction = {
+                            val queue = jumpBackInSongs.map { it.asMediaItem }
+                            binder?.stopRadio()
+                            binder?.player?.forcePlayAtIndex(queue, 0)
+                        }
                     )
 
-                    LazyRow(contentPadding = endPaddingValues) {
+                    LazyRow(
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp + endInsetDp
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         items(
-                            items = albums,
-                            key = Innertube.AlbumItem::key
+                            items = jumpBackInSongs.distinctBy { it.id },
+                            key = { "jump_back_${it.id}" }
+                        ) { song ->
+                            SpotifyShelfTrackCard(
+                                song = song,
+                                onClick = {
+                                    binder?.stopRadio()
+                                    binder?.player?.forcePlay(song.asMediaItem)
+                                    binder?.setupRadio(
+                                        NavigationEndpoint.Endpoint.Watch(videoId = song.id)
+                                    )
+                                },
+                                onLongClick = {
+                                    menuState.display {
+                                        NonQueuedMediaItemMenu(
+                                            onDismiss = menuState::hide,
+                                            mediaItem = song.asMediaItem,
+                                            onRemoveFromQuickPicks = {
+                                                query { Database.clearEventsFor(song.id) }
+                                            }
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // 4. Albums For You
+                if (uniqueAlbums.isNotEmpty()) {
+                    SectionHeader(title = "Albums for you")
+
+                    LazyRow(
+                        contentPadding = endPaddingValues,
+                        modifier = Modifier.padding(start = 8.dp)
+                    ) {
+                        items(
+                            items = uniqueAlbums,
+                            key = { "alb_${it.key}" }
                         ) { album ->
                             AlbumItem(
                                 album = album,
@@ -687,49 +929,26 @@ fun QuickPicks(
                                 thumbnailSizeDp = albumThumbnailSizeDp,
                                 alternative = true,
                                 modifier = Modifier
-                                    .clickable(onClick = { onAlbumClick(album.key) })
+                                    .animatedClickable(onClick = {
+                                        val browseId = album.info?.endpoint?.browseId.orEmpty().ifBlank { album.key }
+                                        if (browseId.isNotBlank()) onAlbumClick(browseId)
+                                    })
                             )
                         }
                     }
                 }
 
-                related.artists?.let { artists ->
-                    BasicText(
-                        text = "Similar artists",
-                        style = typography.m.semiBold,
-                        modifier = sectionTextModifier
-                    )
+                // 5. Mixes & Playlists
+                if (uniquePlaylists.isNotEmpty()) {
+                    SectionHeader(title = "Mixes and playlists")
 
-                    LazyRow(contentPadding = endPaddingValues) {
+                    LazyRow(
+                        contentPadding = endPaddingValues,
+                        modifier = Modifier.padding(start = 8.dp)
+                    ) {
                         items(
-                            items = artists,
-                            key = Innertube.ArtistItem::key,
-                        ) { artist ->
-                            ArtistItem(
-                                artist = artist,
-                                thumbnailSizePx = artistThumbnailSizePx,
-                                thumbnailSizeDp = artistThumbnailSizeDp,
-                                alternative = true,
-                                modifier = Modifier
-                                    .clickable(onClick = { onArtistClick(artist.key) })
-                            )
-                        }
-                    }
-                }
-
-                related.playlists?.let { playlists ->
-                    BasicText(
-                        text = "Mixes and playlists for you",
-                        style = typography.m.semiBold,
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .padding(top = 24.dp, bottom = 8.dp)
-                    )
-
-                    LazyRow(contentPadding = endPaddingValues) {
-                        items(
-                            items = playlists,
-                            key = Innertube.PlaylistItem::key,
+                            items = uniquePlaylists,
+                            key = { "pl_${it.key}" }
                         ) { playlist ->
                             PlaylistItem(
                                 playlist = playlist,
@@ -737,20 +956,52 @@ fun QuickPicks(
                                 thumbnailSizeDp = playlistThumbnailSizeDp,
                                 alternative = true,
                                 modifier = Modifier
-                                    .clickable(onClick = { onPlaylistClick(playlist.key) })
+                                    .animatedClickable(onClick = {
+                                        val browseId = playlist.info?.endpoint?.browseId.orEmpty().ifBlank { playlist.key }
+                                        if (browseId.isNotBlank()) onPlaylistClick(browseId)
+                                    })
                             )
                         }
                     }
                 }
 
-                Unit
+                // 6. Similar Artists
+                if (uniqueArtists.isNotEmpty()) {
+                    SectionHeader(title = "Similar artists")
+
+                    LazyRow(
+                        contentPadding = endPaddingValues,
+                        modifier = Modifier.padding(start = 8.dp)
+                    ) {
+                        items(
+                            items = uniqueArtists,
+                            key = { "art_${it.key}" }
+                        ) { artist ->
+                            ArtistItem(
+                                artist = artist,
+                                thumbnailSizePx = artistThumbnailSizePx,
+                                thumbnailSizeDp = artistThumbnailSizeDp,
+                                alternative = true,
+                                modifier = Modifier
+                                    .animatedClickable(onClick = {
+                                        val browseId = artist.info?.endpoint?.browseId.orEmpty().ifBlank { artist.key }
+                                        if (browseId.isNotBlank()) onArtistClick(browseId)
+                                    })
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
             } ?: relatedPageResult?.exceptionOrNull()?.let {
-                BasicText(
-                    text = "An error has occurred",
-                    style = typography.s.secondary.center,
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(all = 16.dp)
+                QuickPicksErrorCard(
+                    accentContentColor = accentContentColor,
+                    onRetry = {
+                        relatedPageResult = null
+                        isRefreshing = true
+                        refreshTrigger++
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp)
                 )
             } ?: ShimmerHost {
                 repeat(4) {
@@ -761,7 +1012,7 @@ fun QuickPicks(
 
                 TextPlaceholder(modifier = sectionTextModifier)
 
-                Row {
+                Row(modifier = Modifier.padding(start = 8.dp)) {
                     repeat(2) {
                         AlbumItemPlaceholder(
                             thumbnailSizeDp = albumThumbnailSizeDp,
@@ -772,7 +1023,7 @@ fun QuickPicks(
 
                 TextPlaceholder(modifier = sectionTextModifier)
 
-                Row {
+                Row(modifier = Modifier.padding(start = 8.dp)) {
                     repeat(2) {
                         ArtistItemPlaceholder(
                             thumbnailSizeDp = albumThumbnailSizeDp,
@@ -783,7 +1034,7 @@ fun QuickPicks(
 
                 TextPlaceholder(modifier = sectionTextModifier)
 
-                Row {
+                Row(modifier = Modifier.padding(start = 8.dp)) {
                     repeat(2) {
                         PlaylistItemPlaceholder(
                             thumbnailSizeDp = albumThumbnailSizeDp,
@@ -794,11 +1045,20 @@ fun QuickPicks(
             }
         }
 
-        Header(
+        HomePageTopBar(
             title = "Home",
-            scrollState = scrollState,
-            topInset = topInset,
-            translateWithScroll = false,
+            actions = {
+                HeaderIconButton(
+                    icon = R.drawable.search,
+                    color = colorPalette.text,
+                    onClick = onSearchClick
+                )
+                HeaderIconButton(
+                    icon = R.drawable.settings,
+                    color = colorPalette.text,
+                    onClick = onSettingsClick
+                )
+            },
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
@@ -812,7 +1072,7 @@ fun QuickPicks(
                 accentColor = colorPalette.accent,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = topInset + Dimensions.headerHeight - 16.dp)
+                    .padding(top = (topInset + Dimensions.headerHeight - 16.dp).coerceAtLeast(0.dp))
                     .zIndex(2f)
                     .graphicsLayer {
                         translationY = (pullOffsetPx - indicatorSizePx * 0.5f).coerceAtLeast(0f)
@@ -823,12 +1083,455 @@ fun QuickPicks(
                     }
             )
         }
+    }
+}
 
-        FloatingActionsContainerWithScrollToTop(
-            scrollState = scrollState,
-            iconId = R.drawable.search,
-            onClick = onSearchClick
+@Composable
+private fun SpotifyShortcutGrid(
+    tiles: List<SpotifyShortcutTile>,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val (colorPalette, typography) = LocalAppearance.current
+    val tileShape = RoundedCornerShape(6.dp)
+    val thumbPx = 54.dp.px
+    val rows = remember(tiles) { tiles.chunked(2) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        rows.forEach { rowTiles ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                rowTiles.forEach { tile ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(54.dp)
+                            .clip(tileShape)
+                            .background(colorPalette.background1)
+                            .animatedClickable(onClick = tile.onClick)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(54.dp)
+                                .background(
+                                    if (tile.isLikedSongs) {
+                                        Brush.linearGradient(
+                                            colors = listOf(
+                                                Color(0xFF450AF5),
+                                                Color(0xFF8E8EE5)
+                                            )
+                                        )
+                                    } else {
+                                        Brush.linearGradient(
+                                            colors = listOf(
+                                                colorPalette.background2,
+                                                colorPalette.background2
+                                            )
+                                        )
+                                    }
+                                )
+                        ) {
+                            when {
+                                tile.isLikedSongs -> {
+                                    Image(
+                                        painter = painterResource(R.drawable.heart),
+                                        contentDescription = null,
+                                        colorFilter = ColorFilter.tint(Color.White),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                !tile.thumbnailUrl.isNullOrBlank() -> {
+                                    AsyncImage(
+                                        model = tile.thumbnailUrl.thumbnail(thumbPx),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                else -> {
+                                    Image(
+                                        painter = painterResource(R.drawable.musical_notes),
+                                        contentDescription = null,
+                                        colorFilter = ColorFilter.tint(colorPalette.textSecondary),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        BasicText(
+                            text = tile.title,
+                            style = typography.xxs.semiBold.color(colorPalette.text),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 10.dp)
+                        )
+
+                        if (tile.showPlayIcon) {
+                            Image(
+                                painter = painterResource(R.drawable.play),
+                                contentDescription = null,
+                                colorFilter = ColorFilter.tint(accentColor),
+                                modifier = Modifier
+                                    .padding(end = 10.dp)
+                                    .size(14.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (rowTiles.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@ExperimentalFoundationApi
+@Composable
+private fun SpotifyDailyDiscoveriesCard(
+    songs: List<Innertube.SongItem>,
+    knownDurations: Map<String, String>,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    songThumbnailSizeDp: Dp,
+    songThumbnailSizePx: Int,
+    accentContentColor: Color,
+    onPlayAll: (shuffled: Boolean) -> Unit,
+    onSongClick: (Innertube.SongItem) -> Unit,
+    onSongOptions: (Innertube.SongItem) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val (colorPalette, typography) = LocalAppearance.current
+    val cardShape = RoundedCornerShape(16.dp)
+    val collageSongs = remember(songs) { songs.take(4) }
+    val initialSongs = remember(songs) { songs.take(4) }
+    val remainingSongs = remember(songs) { if (songs.size > 4) songs.drop(4) else emptyList() }
+    val featuredArtists = remember(songs) {
+        songs.mapNotNull { song ->
+            song.authors?.firstOrNull()?.name?.takeIf { it.isNotBlank() }
+        }
+            .distinct()
+            .take(3)
+            .joinToString(", ")
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(colorPalette.background1)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            colorPalette.accent.copy(alpha = 0.24f),
+                            colorPalette.background1
+                        )
+                    )
+                )
+                .padding(14.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colorPalette.background2)
+                ) {
+                    if (collageSongs.isNotEmpty()) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(modifier = Modifier.weight(1f)) {
+                                for (i in 0..1) {
+                                    val item = collageSongs[i % collageSongs.size]
+                                    AsyncImage(
+                                        model = item.thumbnail?.size(120),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                    )
+                                }
+                            }
+                            Row(modifier = Modifier.weight(1f)) {
+                                for (i in 2..3) {
+                                    val item = collageSongs[i % collageSongs.size]
+                                    AsyncImage(
+                                        model = item.thumbnail?.size(120),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    BasicText(
+                        text = "Daily Mix",
+                        style = typography.s.bold.color(colorPalette.text),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (featuredArtists.isNotBlank()) {
+                        BasicText(
+                            text = featuredArtists,
+                            style = typography.xs.secondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(colorPalette.background2)
+                        .animatedClickable(onClick = { onPlayAll(true) })
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.shuffle),
+                        contentDescription = "Shuffle",
+                        colorFilter = ColorFilter.tint(colorPalette.text),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(colorPalette.accent)
+                        .animatedClickable(onClick = { onPlayAll(false) })
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.play),
+                        contentDescription = "Play mix",
+                        colorFilter = ColorFilter.tint(accentContentColor),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize(animationSpec = tween(300, easing = FastOutSlowInEasing))
+        ) {
+            initialSongs.forEach { song ->
+                SongItem(
+                    song = song,
+                    thumbnailSizePx = songThumbnailSizePx,
+                    thumbnailSizeDp = songThumbnailSizeDp,
+                    itemInfoSpacing = 2.dp,
+                    durationText = song.durationText ?: knownDurations[song.key],
+                    trailingContent = {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .animatedClickable(onClick = { onSongOptions(song) })
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ellipsis_horizontal),
+                                contentDescription = "Options",
+                                tint = colorPalette.textSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animatedCombinedClickable(
+                            onClick = { onSongClick(song) },
+                            onLongClick = { onSongOptions(song) }
+                        )
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = fadeIn(animationSpec = tween(250)) + expandVertically(animationSpec = tween(250)),
+                exit = fadeOut(animationSpec = tween(200)) + shrinkVertically(animationSpec = tween(200))
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    remainingSongs.forEach { song ->
+                        SongItem(
+                            song = song,
+                            thumbnailSizePx = songThumbnailSizePx,
+                            thumbnailSizeDp = songThumbnailSizeDp,
+                            itemInfoSpacing = 2.dp,
+                            durationText = song.durationText ?: knownDurations[song.key],
+                            trailingContent = {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .animatedClickable(onClick = { onSongOptions(song) })
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ellipsis_horizontal),
+                                        contentDescription = "Options",
+                                        tint = colorPalette.textSecondary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animatedCombinedClickable(
+                                    onClick = { onSongClick(song) },
+                                    onLongClick = { onSongOptions(song) }
+                                )
+                        )
+                    }
+                }
+            }
+        }
+
+        if (songs.size > 4) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animatedClickable(onClick = onToggleExpand)
+                    .padding(vertical = 10.dp)
+            ) {
+                BasicText(
+                    text = if (expanded) "Show less" else "Show more",
+                    style = typography.xxs.semiBold.color(colorPalette.textSecondary)
+                )
+            }
+        } else {
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+    }
+}
+
+@ExperimentalFoundationApi
+@Composable
+private fun SpotifyShelfTrackCard(
+    song: Song,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val (colorPalette, typography) = LocalAppearance.current
+    val thumbPx = 128.dp.px
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier
+            .width(128.dp)
+            .animatedCombinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+    ) {
+        Box(
+            modifier = Modifier
+                .size(128.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(colorPalette.background1)
+        ) {
+            AsyncImage(
+                model = song.thumbnailUrl.thumbnail(thumbPx),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            BasicText(
+                text = song.title,
+                style = typography.xs.semiBold.color(colorPalette.text),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val artist = song.artistsText.orEmpty()
+            if (artist.isNotBlank()) {
+                BasicText(
+                    text = artist,
+                    style = typography.xxs.secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickPicksErrorCard(
+    accentContentColor: Color,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val (colorPalette, typography) = LocalAppearance.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(colorPalette.background1)
+            .padding(24.dp)
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.alert_circle),
+            contentDescription = null,
+            tint = colorPalette.textSecondary,
+            modifier = Modifier.size(32.dp)
         )
+        BasicText(
+            text = "Couldn't load recommendations",
+            style = typography.s.semiBold.color(colorPalette.text).align(TextAlign.Center)
+        )
+        FilledTonalButton(
+            onClick = onRetry,
+            shape = CircleShape,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = colorPalette.accent,
+                contentColor = accentContentColor
+            )
+        ) {
+            Text(
+                text = "Retry",
+                style = typography.xs.semiBold
+            )
+        }
     }
 }
 
@@ -873,386 +1576,175 @@ private fun PullToRefreshIndicator(
     }
 }
 
-private data class SpeedDialSong(
-    val mediaItem: MediaItem,
-    val title: String,
-    val artist: String?,
-    val thumbnailUrl: String?
+@Serializable
+private data class DiskCachedRelatedPage(
+    val songs: List<DiskSongItem> = emptyList(),
+    val albums: List<DiskAlbumItem> = emptyList(),
+    val artists: List<DiskArtistItem> = emptyList(),
+    val playlists: List<DiskPlaylistItem> = emptyList()
 )
 
-private fun Song.asSpeedDialSong() = SpeedDialSong(
-    mediaItem = asMediaItem,
-    title = title,
-    artist = artistsText,
-    thumbnailUrl = thumbnailUrl
-)
-
-private fun Innertube.SongItem.asSpeedDialSong() = SpeedDialSong(
-    mediaItem = asMediaItem,
-    title = info?.name.orEmpty(),
-    artist = authors?.joinToString("") { it.name.orEmpty() },
-    thumbnailUrl = thumbnail?.url
-)
-
-@Composable
-private fun SpeedDialSongTile(
-    song: SpeedDialSong,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val (_, typography) = LocalAppearance.current
-    val tileShape = RoundedCornerShape(12.dp)
-
-    Box(
-        modifier = Modifier
-            .then(modifier)
-            .fillMaxWidth()
-            .height(112.dp)
-            .clip(tileShape)
-            .clickable(onClick = onClick)
-    ) {
-        AsyncImage(
-            model = song.thumbnailUrl?.thumbnail(112.dp.px),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-        )
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(58.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f))
-                    )
-                )
-        )
-
-        BasicText(
-            text = song.title,
-            style = typography.xxs.semiBold.copy(color = Color.White),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(horizontal = 8.dp, vertical = 7.dp)
-        )
-    }
-}
-
-private data class ListeningTasteProfile(
-    val mostPlayed: List<Song>,
-    val recentlyPlayed: List<Song>,
-    val favorites: List<Song>,
-    val recentSongs: List<Song>,
-    val bookmarkedArtistNames: Set<String>,
-    val mostListenedAlbums: List<Album> = emptyList(),
-    val mostListenedPlaylists: List<PlaylistPreview> = emptyList(),
-    val directPlaylistTastes: List<PlaylistTaste> = emptyList(),
-    val directPlaylistSongTastes: List<PlaylistSongTaste> = emptyList()
-)
-
-private data class PlaylistTaste(
-    val browseId: String,
-    val name: String,
-    val playTimeMs: Long
-)
-
-private data class PlaylistSongTaste(
+@Serializable
+private data class DiskSongItem(
     val videoId: String,
-    val playTimeMs: Long
+    val title: String,
+    val artistsText: String? = null,
+    val durationText: String? = null,
+    val thumbnailUrl: String? = null,
+    val explicit: Boolean = false
 )
 
-private val artistSplitRegex = Regex("""\s*(?:,|&|feat\.?|ft\.?|×| x )\s*""", RegexOption.IGNORE_CASE)
+@Serializable
+private data class DiskAlbumItem(
+    val browseId: String,
+    val title: String,
+    val authorsText: String? = null,
+    val year: String? = null,
+    val thumbnailUrl: String? = null
+)
 
-private fun extractArtistTokens(raw: String?): List<String> {
-    val normalized = raw?.trim()?.lowercase().orEmpty()
-    if (normalized.isEmpty()) return emptyList()
-    return buildList {
-        add(normalized)
-        artistSplitRegex.split(normalized)
-            .map(String::trim)
-            .filter(String::isNotEmpty)
-            .forEach(::add)
-    }.distinct()
+@Serializable
+private data class DiskArtistItem(
+    val browseId: String,
+    val title: String,
+    val subscribersCountText: String? = null,
+    val thumbnailUrl: String? = null
+)
+
+@Serializable
+private data class DiskPlaylistItem(
+    val browseId: String,
+    val title: String,
+    val channelName: String? = null,
+    val songCount: Int? = null,
+    val thumbnailUrl: String? = null
+)
+
+private fun Innertube.RelatedPage.toDiskCache(): DiskCachedRelatedPage {
+    return DiskCachedRelatedPage(
+        songs = songs.orEmpty().mapNotNull { song ->
+            val videoId = song.info?.endpoint?.videoId ?: return@mapNotNull null
+            DiskSongItem(
+                videoId = videoId,
+                title = song.info?.name.orEmpty(),
+                artistsText = song.authors?.joinToString(", ") { it.name.orEmpty() },
+                durationText = song.durationText,
+                thumbnailUrl = song.thumbnail?.url,
+                explicit = song.explicit
+            )
+        },
+        albums = albums.orEmpty().mapNotNull { album ->
+            val browseId = album.info?.endpoint?.browseId ?: return@mapNotNull null
+            DiskAlbumItem(
+                browseId = browseId,
+                title = album.info?.name.orEmpty(),
+                authorsText = album.authors?.joinToString(", ") { it.name.orEmpty() },
+                year = album.year,
+                thumbnailUrl = album.thumbnail?.url
+            )
+        },
+        artists = artists.orEmpty().mapNotNull { artist ->
+            val browseId = artist.info?.endpoint?.browseId ?: return@mapNotNull null
+            DiskArtistItem(
+                browseId = browseId,
+                title = artist.info?.name.orEmpty(),
+                subscribersCountText = artist.subscribersCountText,
+                thumbnailUrl = artist.thumbnail?.url
+            )
+        },
+        playlists = playlists.orEmpty().mapNotNull { playlist ->
+            val browseId = playlist.info?.endpoint?.browseId ?: return@mapNotNull null
+            DiskPlaylistItem(
+                browseId = browseId,
+                title = playlist.info?.name.orEmpty(),
+                channelName = playlist.channel?.name,
+                songCount = playlist.songCount,
+                thumbnailUrl = playlist.thumbnail?.url
+            )
+        }
+    )
 }
 
-private fun selectTasteSeeds(profile: ListeningTasteProfile, refreshEpoch: Int = 0): List<String> {
-    val recentPool = (profile.recentlyPlayed + profile.recentSongs).distinctBy(Song::id)
-    val corePool = (profile.mostPlayed + profile.favorites.take(10)).distinctBy(Song::id)
-
-    val combinedPool = buildList {
-        val maxLen = maxOf(recentPool.size, corePool.size)
-        for (i in 0 until maxLen) {
-            recentPool.getOrNull(i)?.let(::add)
-            corePool.getOrNull(i)?.let(::add)
+private fun DiskCachedRelatedPage.toRelatedPage(): Innertube.RelatedPage {
+    return Innertube.RelatedPage(
+        songs = songs.map { song ->
+            Innertube.SongItem(
+                info = Innertube.Info(
+                    name = song.title,
+                    endpoint = NavigationEndpoint.Endpoint.Watch(videoId = song.videoId)
+                ),
+                authors = song.artistsText?.split(",")?.map { name ->
+                    Innertube.Info<NavigationEndpoint.Endpoint.Browse>(
+                        name = name.trim(),
+                        endpoint = null
+                    )
+                },
+                album = null,
+                durationText = song.durationText,
+                explicit = song.explicit,
+                thumbnail = song.thumbnailUrl?.let { url -> Thumbnail(url = url, width = 512, height = 512) }
+            )
+        },
+        albums = albums.map { album ->
+            Innertube.AlbumItem(
+                info = Innertube.Info(
+                    name = album.title,
+                    endpoint = NavigationEndpoint.Endpoint.Browse(browseId = album.browseId)
+                ),
+                authors = album.authorsText?.split(",")?.map { name ->
+                    Innertube.Info<NavigationEndpoint.Endpoint.Browse>(
+                        name = name.trim(),
+                        endpoint = null
+                    )
+                },
+                year = album.year,
+                thumbnail = album.thumbnailUrl?.let { url -> Thumbnail(url = url, width = 512, height = 512) }
+            )
+        },
+        artists = artists.map { artist ->
+            Innertube.ArtistItem(
+                info = Innertube.Info(
+                    name = artist.title,
+                    endpoint = NavigationEndpoint.Endpoint.Browse(browseId = artist.browseId)
+                ),
+                subscribersCountText = artist.subscribersCountText,
+                thumbnail = artist.thumbnailUrl?.let { url -> Thumbnail(url = url, width = 512, height = 512) }
+            )
+        },
+        playlists = playlists.map { playlist ->
+            Innertube.PlaylistItem(
+                info = Innertube.Info(
+                    name = playlist.title,
+                    endpoint = NavigationEndpoint.Endpoint.Browse(browseId = playlist.browseId)
+                ),
+                channel = playlist.channelName?.let { name ->
+                    Innertube.Info<NavigationEndpoint.Endpoint.Browse>(
+                        name = name,
+                        endpoint = null
+                    )
+                },
+                songCount = playlist.songCount,
+                thumbnail = playlist.thumbnailUrl?.let { url -> Thumbnail(url = url, width = 512, height = 512) }
+            )
         }
-    }.distinctBy(Song::id)
-
-    if (combinedPool.isEmpty() && profile.directPlaylistSongTastes.isEmpty()) return emptyList()
-
-    val rotatedPool = if (refreshEpoch > 0 && combinedPool.size > 3) {
-        val shift = (refreshEpoch * 2) % combinedPool.size
-        combinedPool.drop(shift) + combinedPool.take(shift)
-    } else {
-        combinedPool
-    }
-
-    val chosenIds = profile.directPlaylistSongTastes
-        .take(1)
-        .mapTo(mutableListOf(), PlaylistSongTaste::videoId)
-    val seenArtists = mutableSetOf<String>()
-
-    for (song in rotatedPool) {
-        if (chosenIds.size >= 3) break
-        val primaryArtist = extractArtistTokens(song.artistsText).firstOrNull()
-        if (primaryArtist == null || seenArtists.add(primaryArtist)) {
-            chosenIds.add(song.id)
-        }
-    }
-
-    for (song in rotatedPool) {
-        if (chosenIds.size >= 3) break
-        if (song.id !in chosenIds) {
-            chosenIds.add(song.id)
-        }
-    }
-
-    return chosenIds
+    )
 }
 
-private suspend fun fetchPersonalizedRelatedPage(
-    seeds: List<String>,
-    profile: ListeningTasteProfile
-): Result<Innertube.RelatedPage?> = withContext(Dispatchers.IO) {
-    val results = coroutineScope {
-        seeds.map { seedId ->
-            async { Innertube.relatedPage(videoId = seedId) }
-        }.awaitAll()
+private fun saveRelatedPageToDisk(context: Context, page: Innertube.RelatedPage) {
+    runCatching {
+        val file = context.filesDir.resolve("cache/quick_picks_v2.json")
+        file.parentFile?.mkdirs()
+        val jsonString = Json.encodeToString(page.toDiskCache())
+        file.writeText(jsonString)
     }
+}
 
-    val relatedPages = results.mapNotNull { it?.getOrNull() }
-    val needsSongs = relatedPages.none { !it.songs.isNullOrEmpty() }
-    val needsAlbums = relatedPages.none { !it.albums.isNullOrEmpty() }
-    val needsPlaylists = relatedPages.none { !it.playlists.isNullOrEmpty() }
-    val songSearchQueries = buildList {
-        (profile.mostPlayed + profile.recentlyPlayed + profile.favorites)
-            .distinctBy(Song::id)
-            .take(3)
-            .forEach { song ->
-                add("${song.title} ${song.artistsText.orEmpty()}".trim())
-            }
-    }
-        .filter(String::isNotBlank)
-        .distinct()
-        .take(3)
-        .ifEmpty { listOf("trending music", "popular music") }
-    val albumSearchQueries = buildList {
-        profile.mostListenedAlbums.take(3).forEach { album ->
-            add("${album.title.orEmpty()} ${album.authorsText.orEmpty()}".trim())
-        }
-        addAll(songSearchQueries)
-    }.filter(String::isNotBlank).distinct().take(3).ifEmpty { listOf("popular albums") }
-    val playlistSearchQueries = buildList {
-        profile.directPlaylistTastes.take(5).forEach { add(it.name) }
-        profile.mostListenedPlaylists.take(5).forEach { add(it.playlist.name) }
-        profile.directPlaylistSongTastes.take(2).forEach { taste ->
-            addAll((profile.mostPlayed + profile.recentlyPlayed).firstOrNull { it.id == taste.videoId }
-                ?.let { listOf("${it.title} ${it.artistsText.orEmpty()}".trim()) }
-                .orEmpty())
-        }
-        addAll(songSearchQueries)
-    }.filter(String::isNotBlank).distinct().take(3).ifEmpty { listOf("popular music mixes") }
-
-    val (searchedSongs, searchedAlbums, searchedPlaylists) = coroutineScope {
-        val songs = async {
-            if (!needsSongs) emptyList() else {
-                val found = mutableListOf<Innertube.SongItem>()
-                for (query in songSearchQueries) {
-                    found += Innertube.searchPage(
-                        query = query,
-                        params = Innertube.SearchFilter.Song.value,
-                        fromMusicShelfRendererContent = Innertube.SongItem::from
-                    )?.getOrNull()?.items.orEmpty()
-                }
-                found
-            }
-        }
-        val albums = async {
-            if (!needsAlbums) emptyList() else {
-                val found = mutableListOf<Innertube.AlbumItem>()
-                for (query in albumSearchQueries) {
-                    found += Innertube.searchPage(
-                        query = query,
-                        params = Innertube.SearchFilter.Album.value,
-                        fromMusicShelfRendererContent = Innertube.AlbumItem::from
-                    )?.getOrNull()?.items.orEmpty()
-                }
-                found
-            }
-        }
-        val playlists = async {
-            if (!needsPlaylists) emptyList() else {
-                val found = mutableListOf<Innertube.PlaylistItem>()
-                for (query in playlistSearchQueries) {
-                    found += Innertube.searchPage(
-                        query = query,
-                        params = Innertube.SearchFilter.FeaturedPlaylist.value,
-                        fromMusicShelfRendererContent = Innertube.PlaylistItem::from
-                    )?.getOrNull()?.items.orEmpty()
-                    found += Innertube.searchPage(
-                        query = query,
-                        params = Innertube.SearchFilter.CommunityPlaylist.value,
-                        fromMusicShelfRendererContent = Innertube.PlaylistItem::from
-                    )?.getOrNull()?.items.orEmpty()
-                }
-                found.distinctBy(Innertube.PlaylistItem::key)
-            }
-        }
-        Triple(songs.await(), albums.await(), playlists.await())
-    }
-
-    val pages = relatedPages + Innertube.RelatedPage(
-        songs = searchedSongs.ifEmpty { null },
-        albums = searchedAlbums.ifEmpty { null },
-        playlists = searchedPlaylists.ifEmpty { null }
-    )
-    if (pages.none {
-            !it.songs.isNullOrEmpty() || !it.albums.isNullOrEmpty() ||
-                !it.artists.isNullOrEmpty() || !it.playlists.isNullOrEmpty()
-        }
-    ) {
-        return@withContext results.firstOrNull { it?.isFailure == true } ?: Result.success(null)
-    }
-
-    val artistWeights = mutableMapOf<String, Float>()
-    profile.mostPlayed.forEachIndexed { index, song ->
-        val weight = (3.0f - index * 0.1f).coerceAtLeast(1.0f)
-        extractArtistTokens(song.artistsText).forEach { token ->
-            artistWeights[token] = maxOf(artistWeights[token] ?: 0f, weight)
-        }
-    }
-    profile.recentlyPlayed.forEachIndexed { index, song ->
-        val weight = (2.8f - index * 0.15f).coerceAtLeast(1.0f)
-        extractArtistTokens(song.artistsText).forEach { token ->
-            artistWeights[token] = (artistWeights[token] ?: 0f) + weight
-        }
-    }
-    profile.favorites.forEach { song ->
-        extractArtistTokens(song.artistsText).forEach { token ->
-            artistWeights[token] = (artistWeights[token] ?: 0f) + 2.0f
-        }
-    }
-    profile.mostListenedAlbums.forEachIndexed { index, album ->
-        val weight = (2.6f - index * 0.15f).coerceAtLeast(1.0f)
-        extractArtistTokens(album.authorsText).forEach { token ->
-            artistWeights[token] = (artistWeights[token] ?: 0f) + weight
-        }
-    }
-    profile.recentSongs.forEach { song ->
-        extractArtistTokens(song.artistsText).forEach { token ->
-            artistWeights[token] = (artistWeights[token] ?: 0f) + 1.0f
-        }
-    }
-    profile.bookmarkedArtistNames.forEach { token ->
-        artistWeights[token] = (artistWeights[token] ?: 0f) + 3.0f
-    }
-
-    val topPlayedIds = profile.mostPlayed.take(5).mapTo(mutableSetOf(), Song::id)
-    val albumTitleWeights = buildMap {
-        profile.mostListenedAlbums.forEachIndexed { index, album ->
-            album.title?.trim()?.lowercase()?.takeIf(String::isNotEmpty)?.let { title ->
-                put(title, (2.4f - index * 0.15f).coerceAtLeast(1f))
-            }
-        }
-    }
-    val playlistTitleWeights = buildMap {
-        profile.mostListenedPlaylists.forEachIndexed { index, playlist ->
-            put(playlist.playlist.name.trim().lowercase(), (2.0f - index * 0.1f).coerceAtLeast(1f))
-        }
-        profile.directPlaylistTastes.forEachIndexed { index, playlist ->
-            put(playlist.name.trim().lowercase(), (3.2f - index * 0.15f).coerceAtLeast(1f))
-        }
-    }
-
-    fun scorePreferredTitle(title: String?, weights: Map<String, Float>): Float {
-        val normalizedTitle = title?.trim()?.lowercase().orEmpty()
-        if (normalizedTitle.isEmpty()) return 0f
-        return weights.entries.maxOfOrNull { (preferredTitle, weight) ->
-            if (preferredTitle.isNotEmpty() &&
-                (normalizedTitle.contains(preferredTitle) || preferredTitle.contains(normalizedTitle))
-            ) weight else 0f
-        } ?: 0f
-    }
-
-    fun scoreAuthors(authors: List<Innertube.Info<*>>?): Float {
-        if (authors.isNullOrEmpty()) return 0f
-        var best = 0f
-        for (author in authors) {
-            for (token in extractArtistTokens(author.name)) {
-                best = maxOf(best, artistWeights[token] ?: 0f)
-            }
-        }
-        return best
-    }
-
-    val songEntries = linkedMapOf<String, Pair<Innertube.SongItem, Float>>()
-    pages.forEach { page ->
-        page.songs?.forEachIndexed { index, song ->
-            val rankScore = 1.5f / (index + 1)
-            val affinityScore = scoreAuthors(song.authors) * 0.35f
-            val repeatPenalty = if (song.key in topPlayedIds) -1.0f else 0f
-            val existing = songEntries[song.key]
-            val newScore = (existing?.second ?: 0f) + 1.0f + rankScore + affinityScore + repeatPenalty
-            songEntries[song.key] = (existing?.first ?: song) to newScore
-        }
-    }
-
-    val albumEntries = linkedMapOf<String, Pair<Innertube.AlbumItem, Float>>()
-    pages.forEach { page ->
-        page.albums?.forEachIndexed { index, album ->
-            val rankScore = 1.2f / (index + 1)
-            val affinityScore = scoreAuthors(album.authors) * 0.35f +
-                scorePreferredTitle(album.info?.name, albumTitleWeights)
-            val existing = albumEntries[album.key]
-            val newScore = (existing?.second ?: 0f) + 1.0f + rankScore + affinityScore
-            albumEntries[album.key] = (existing?.first ?: album) to newScore
-        }
-    }
-
-    val artistEntries = linkedMapOf<String, Pair<Innertube.ArtistItem, Float>>()
-    pages.forEach { page ->
-        page.artists?.forEachIndexed { index, artist ->
-            val rankScore = 1.2f / (index + 1)
-            val nameTokens = extractArtistTokens(artist.info?.name)
-            val affinityScore = (nameTokens.maxOfOrNull { artistWeights[it] ?: 0f } ?: 0f) * 0.35f
-            val existing = artistEntries[artist.key]
-            val newScore = (existing?.second ?: 0f) + 1.0f + rankScore + affinityScore
-            artistEntries[artist.key] = (existing?.first ?: artist) to newScore
-        }
-    }
-
-    val playlistEntries = linkedMapOf<String, Pair<Innertube.PlaylistItem, Float>>()
-    pages.forEach { page ->
-        page.playlists?.forEachIndexed { index, playlist ->
-            val rankScore = 1.2f / (index + 1)
-            val ytmBonus = if (playlist.channel?.name == "YouTube Music") 0.5f else 0f
-            val tasteScore = scorePreferredTitle(playlist.info?.name, playlistTitleWeights)
-            val existing = playlistEntries[playlist.key]
-            val newScore = (existing?.second ?: 0f) + 1.0f + rankScore + ytmBonus + tasteScore
-            playlistEntries[playlist.key] = (existing?.first ?: playlist) to newScore
-        }
-    }
-
-    Result.success(
-        Innertube.RelatedPage(
-            songs = songEntries.values.sortedByDescending { it.second }.map { it.first }.ifEmpty { null },
-            albums = albumEntries.values.sortedByDescending { it.second }.map { it.first }.ifEmpty { null },
-            artists = artistEntries.values.sortedByDescending { it.second }.map { it.first }.ifEmpty { null },
-            playlists = playlistEntries.values.sortedByDescending { it.second }.map { it.first }.ifEmpty { null }
-        )
-    )
+private fun loadRelatedPageFromDisk(context: Context): Innertube.RelatedPage? {
+    return runCatching {
+        val file = context.filesDir.resolve("cache/quick_picks_v2.json")
+        if (!file.exists()) return null
+        val jsonString = file.readText()
+        val diskCache = Json.decodeFromString<DiskCachedRelatedPage>(jsonString)
+        diskCache.toRelatedPage()
+    }.getOrNull()
 }

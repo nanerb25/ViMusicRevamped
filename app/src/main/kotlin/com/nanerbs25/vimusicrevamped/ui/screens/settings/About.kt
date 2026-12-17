@@ -2,28 +2,30 @@ package com.nanerbs25.vimusicrevamped.ui.screens.settings
 
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.dp
 import com.nanerbs25.vimusicrevamped.BuildConfig
 import com.nanerbs25.vimusicrevamped.LocalPlayerAwareWindowInsets
-import com.nanerbs25.vimusicrevamped.ui.components.themed.Header
+import com.nanerbs25.vimusicrevamped.ui.styling.Dimensions
 import com.nanerbs25.vimusicrevamped.ui.styling.LocalAppearance
-import com.nanerbs25.vimusicrevamped.utils.secondary
 
 @ExperimentalAnimationApi
 @Composable
-fun About() {
-    val (colorPalette, typography) = LocalAppearance.current
+fun About(onBack: () -> Unit = {}) {
+    val (colorPalette) = LocalAppearance.current
     val uriHandler = LocalUriHandler.current
     val scrollState = rememberScrollState()
     val topInset = LocalPlayerAwareWindowInsets.current
@@ -31,49 +33,65 @@ fun About() {
         .asPaddingValues()
         .calculateTopPadding()
 
-    Column(
+    Box(
         modifier = Modifier
             .background(colorPalette.background0)
             .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(
-                LocalPlayerAwareWindowInsets.current
-                    .only(WindowInsetsSides.Bottom + WindowInsetsSides.Start)
-                    .asPaddingValues()
-            )
     ) {
-        Header(title = "About", scrollState = scrollState, topInset = topInset)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(
+                    LocalPlayerAwareWindowInsets.current
+                        .only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
+                        .asPaddingValues()
+                )
+        ) {
+            Spacer(modifier = Modifier.height(topInset + 132.dp))
 
-        SettingsDescription(text = "v${BuildConfig.VERSION_NAME} by Nanerbs25 and by vfsfitvnm(old dev).",)
+            SettingsDescription(text = "v${BuildConfig.VERSION_NAME} by Nanerbs25 and by vfsfitvnm (old dev).")
 
-        SettingsEntryGroupText(title = "SOCIAL")
-
-        SettingsEntry(
-            title = "GitHub",
-            text = "View the source code",
-            onClick = {
-                uriHandler.openUri("https://github.com/nanerb25/ViMusicRevamped")
+            SettingsEntryGroupText(title = "Social")
+            SettingsCardGroup {
+                SettingsEntry(
+                    title = "GitHub",
+                    text = "View the source code",
+                    onClick = {
+                        uriHandler.openUri("https://github.com/nanerb25/ViMusicRevamped")
+                    }
+                )
             }
-        )
 
-        SettingsGroupSpacer()
+            SettingsGroupSpacer()
 
-        SettingsEntryGroupText(title = "TROUBLESHOOTING")
-
-        SettingsEntry(
-            title = "Report an issue",
-            text = "You will be redirected to GitHub",
-            onClick = {
-                uriHandler.openUri("https://github.com/nanerb25/ViMusicRevamped/issues/new?assignees=&labels=bug&template=bug_report.yaml")
+            SettingsEntryGroupText(title = "Troubleshooting")
+            SettingsCardGroup {
+                SettingsEntry(
+                    title = "Report an issue",
+                    text = "You will be redirected to GitHub",
+                    onClick = {
+                        uriHandler.openUri("https://github.com/nanerb25/ViMusicRevamped/issues/new?assignees=&labels=bug&template=bug_report.yaml")
+                    }
+                )
+                SettingsDivider()
+                SettingsEntry(
+                    title = "Request a feature or suggest an idea",
+                    text = "You will be redirected to GitHub",
+                    onClick = {
+                        uriHandler.openUri("https://github.com/nanerb25/ViMusicRevamped/issues/new?assignees=&labels=enhancement&template=feature_request.yaml")
+                    }
+                )
             }
-        )
 
-        SettingsEntry(
-            title = "Request a feature or suggest an idea",
-            text = "You will be redirected to GitHub",
-            onClick = {
-                uriHandler.openUri("https://github.com/nanerb25/ViMusicRevamped/issues/new?assignees=&labels=enhancement&template=feature_request.yaml")
-            }
+            Spacer(modifier = Modifier.height(36.dp))
+        }
+
+        SettingsTopAppBar(
+            title = "About",
+            onBack = onBack,
+            topInset = topInset,
+            scrollState = scrollState
         )
     }
 }

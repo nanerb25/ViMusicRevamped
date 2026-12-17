@@ -1,7 +1,6 @@
 package com.nanerbs25.vimusicrevamped.ui.screens.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.nanerbs25.vimusicrevamped.ui.styling.LocalAppearance
 import com.nanerbs25.vimusicrevamped.utils.center
 import com.nanerbs25.vimusicrevamped.utils.semiBold
+import com.nanerbs25.vimusicrevamped.ui.components.themed.animatedClickable
 
 @Composable
 fun SongsSourceSelector(
@@ -74,7 +74,7 @@ private fun SourceOption(
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
             .background(if (selected) selectedBackground else Color.Transparent)
-            .clickable(onClick = onClick)
+            .animatedClickable(onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 10.dp)
     )
 }
