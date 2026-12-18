@@ -49,8 +49,8 @@
 
 ## Acknowledgments & Credits
 - [**vfsfitvnm/ViMusic**](https://github.com/vfsfitvnm/ViMusic): An Android application for streaming music from YouTube Music.
-- [**Metrolist**](https://github.com/metrolist): Modern music application features and inspiration.
-- [**ViTune**](https://github.com/vitune-app/vitune): Feature enhancements and UI refinements.
+- [**Metrolist**](https://github.com/metrolistgroup/metrolist): Modern music application features and inspiration.
+- [**ViTune**](https://github.com/bartoostveen/ViTune): Feature enhancements and UI refinements.
 - [**YouTube-Internal-Clients**](https://github.com/zerodytrash/YouTube-Internal-Clients): A python script that discovers hidden YouTube API clients.
 - [**ionicons**](https://github.com/ionic-team/ionicons): Premium hand-crafted icons built by Ionic, for Ionic apps and web apps everywhere.
 
