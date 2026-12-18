@@ -45,7 +45,7 @@
 
 [<img src="https://github.com/machiav3lli/oandbackupx/blob/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png"
     alt="Get it on GitHub"
-    height="80">](https://github.com/Nanerbs25/vimusicrevamped/releases/latest)
+    height="80">](https://github.com/nanerb25/ViMusicRevamped/releases/latest)
 
 ## Acknowledgments & Credits
 - [**vfsfitvnm/ViMusic**](https://github.com/vfsfitvnm/ViMusic): An Android application for streaming music from YouTube Music.
